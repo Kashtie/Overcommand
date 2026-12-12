@@ -8,7 +8,7 @@ Offline single-player trainer for **Red Alert 2** and **Yuri's Revenge** on Wind
 
 > **Experimental, unsigned software.** This trainer modifies game memory. Back up saves and never use it in online or network games. Review the [limitations](#limitations) before running it.
 
-![Overcommand overview in English showing credits, production and favorites](docs/Overview.png)
+![Overcommand overview in English showing credits, production and favorites](docs/Overview-en-052.png)
 
 ## Quick start
 
@@ -36,7 +36,7 @@ Stop if the values differ. A matching checksum verifies file integrity. It does 
 
 ## Instant production in Yuri
 
-![Production controls for structures and units](docs/Production.png)
+![Production controls for structures and units](docs/Production-en-052.png)
 
 Version 0.5.2 fixes skipped manual orders and advances active production timers while respecting paused queues. Start an order with enough credits. The game handles the final step and you place buildings yourself.
 

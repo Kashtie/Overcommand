@@ -8,7 +8,7 @@ Offline single-player trainer for **Red Alert 2** and **Yuri's Revenge** on Wind
 
 > **Experimental, unsigned software.** This trainer modifies game memory. Back up saves and never use it in online or network games. Review the [limitations](#limitations) before running it.
 
-![Overcommand overview in Hebrew showing credits, production and favorites](docs/Overview.png)
+![Overcommand overview in English showing credits, production and favorites](docs/Overview.png)
 
 ## Quick start
 

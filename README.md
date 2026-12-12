@@ -1,31 +1,49 @@
-# Overcommand · 0.7.1 Shield Alpha
+# Overcommand — Red Alert 2, Yuri’s Revenge & Mental Omega Trainer
 
-Offline single-player trainer for **Red Alert 2**, **Yuri's Revenge** and **Mental Omega 3.3.6** on Windows. English and Hebrew. EA has not endorsed and does not support this product.
+Overcommand is a Windows trainer for **Command & Conquer: Red Alert 2 (RA2)**, **Yuri’s Revenge (YR)** and **Mental Omega 3.3.6**. Use it in offline single-player games to adjust credits, speed up production and protect selected units. The interface supports English and Hebrew.
 
-**[Download 0.7.1 Shield (source ZIP)](https://github.com/Kashtie/Overcommand/archive/refs/heads/main.zip)** · Windows · Python 3.12 with Tk required. Extract the ZIP and open PowerShell in the extracted folder.
+## Downloads
+
+| Version | Download | What you need |
+| --- | --- | --- |
+| **0.7.1 Shield Alpha** | [Source ZIP](https://github.com/Kashtie/Overcommand/archive/0c276c81f5a89ca9dd064e1c477886c5e3e9bd43.zip) | Python 3.12 with Tk. Includes Shield and phone controls. |
+| **0.6.3 Alpha** | [Windows EXE](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe) · [SHA-256](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe.sha256) | Runs without Python. Predates Shield, phone controls and Chrono. |
+
+[All releases](https://github.com/Kashtie/Overcommand/releases) · [Archived builds](https://github.com/Kashtie/Overcommand/releases/tag/archive-0.2-0.5.1) · [Keyboard shortcuts](#commands-and-shortcuts) · [Mental Omega guide](#mental-omega-336)
+
+**Looking for Chrono or Clone?** These Mental Omega commands require a separate [native extension](EXTENSION.md). The ZIP contains its C++ source. Neither download installs the extension.
+
+EA has not endorsed and does not support this product.
+
+> **Experimental, unsigned software.** This trainer modifies game memory. Back up saves and never use it in online or network games. Review the [limitations](#limitations) before running it.
+
+*Screenshots show the English interface in version 0.5.2.*
+
+![Overcommand overview in English showing credits, production and favorites](docs/Overview-en-052.png)
+
+## Quick start
+
+Close older copies of Overcommand. You need your own game installation.
+
+For **0.7.1**, extract the ZIP, open PowerShell in the folder containing `trainer.py` and run
 
 ```powershell
 py -3.12 -m pip install -r requirements.txt
 py -3.12 trainer.py
 ```
 
-The standalone EXE below predates Shield, phone controls and Chrono. Screenshots show the earlier 0.5.2 interface.
-
-[![Previous Windows build 0.6.3](https://img.shields.io/badge/Previous_EXE-0.6.3-16803c?style=for-the-badge)](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe)
-
-[Older EXE 0.6.3](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe) · [SHA-256](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe.sha256) · [All releases](https://github.com/Kashtie/Overcommand/releases) · [Previous builds](https://github.com/Kashtie/Overcommand/releases/tag/archive-0.2-0.5.1) · [Source for 0.6.3](https://github.com/Kashtie/Overcommand/tree/v0.6.3)
-
-> **Experimental, unsigned software.** This trainer modifies game memory. Back up saves and never use it in online or network games. Review the [limitations](#limitations) before running it.
-
-![Overcommand overview in English showing credits, production and favorites](docs/Overview-en-052.png)
-
-## Quick start
-
-1. Close older copies and run the source version above. Bring your own game.
+1. Launch the trainer using the commands above or [verify the older EXE](#verify-the-older-windows-exe) before opening it.
 2. Start an offline match. For Yuri, use a recognized 1.001 build in Skirmish.
 3. Open Overcommand and check the detected game. Press **Alt+C** to connect. For English, open **הגדרות** (Settings), choose English and save.
 4. Press **Alt+O** for the floating menu. Try **Alt+I**, then order a structure. When it is ready, place it on the map.
 5. Use **Alt+0** before closing. Credits, rank and explored terrain can persist.
+
+### Control the trainer from your phone
+
+1. Connect your phone and PC to the same trusted private network.
+2. In 0.7.1, open **Remote** and scan the pairing QR code with your phone. Keep the code private.
+3. Start an offline match and check the game name on the phone. Available buttons depend on the game, mode and installed extension.
+4. Select units on the PC before using a selection command. Keep the game in the foreground for native commands.
 
 ## Verify the older Windows EXE
 
@@ -63,6 +81,8 @@ Use offline Skirmish or Campaign with one human player. Check the detected versi
 | Alt+W / P / J | Boost speed / restore speed / toggle rapid fire on selection |
 | Alt+5 | Toggle veteran infantry and vehicle production |
 | Alt+M | Experimental local map reveal |
+| Alt+↑ / ↓ | Increase / decrease match speed |
+| Alt+Space | Open the game menu |
 | Alt+K | Clone selection (extension) |
 | Alt+N / V | Chrono / normal movement (extension) |
 | Alt+B | Build beyond base (extension) |

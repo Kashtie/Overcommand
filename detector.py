@@ -25,4 +25,5 @@ def choose(items):
     if len(items)>1:return ('Multiple games','blocked',None)
     pid,path=items[0]
     (game,version,mode),sha=identify(path)
+    if mode=='mo_live':return (f'{game} {version}',mode,pid)
     return (f'{game}  /  File {version}  /  {sha[:8]}',mode,pid)

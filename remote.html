@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#09121e"><title>Overcommand Remote</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:0 12px 40px;background:#09121e;color:#e9f3ff;font:15px system-ui,sans-serif;max-width:1400px;touch-action:manipulation}
+header{position:sticky;top:0;background:#09121ef7;padding:14px 0 9px;z-index:2}
+.flex{display:flex;align-items:center;gap:8px;justify-content:space-between}header strong{font-size:13px;letter-spacing:1.6px}strong i{font-style:normal;color:#67dcff;font-size:20px;margin-right:6px}
+#signal{color:#ffc775;font-size:12px}#signal.live{color:#68f1af}#summary{margin:10px 0 4px}#cash{color:#77efbb;font: bold 18px monospace}#mode,small{color:#a6b9d0;font-size:12px}
+button,select{font:inherit;color:inherit;background:#192b40;border:1px solid #30465d;border-radius:10px;min-height:44px;padding:8px;cursor:pointer}button:active{filter:brightness(1.36)}button:disabled{opacity:.42}
+#off{color:#ffb5a7;background:#40232a;border-color:#873d41;font-weight:700}#speedbox{padding:8px 12px;background:#112134;border-radius:10px;margin:4px 0 8px}input{accent-color:#6cddff;width:100%;height:30px;margin:0}
+#tools{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}#tools>*{flex:1;max-width:100%;font-size:14px}#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,46%),1fr));gap:7px}
+.card{position:relative;border-radius:12px;overflow:hidden;border:1px solid #2a425c;background:#132439}
+.card.on{background:#104e3c;border-color:#4bd69c}.act{width:100%;min-height:89px;text-align:start;padding:10px 10px 8px;border:none;background:none;display:flex;flex-direction:column;justify-content:space-between;gap:5px}
+.act b{font-size:14px;line-height:1.2;min-height:34px;padding-inline-end:26px;overflow-wrap:anywhere}.act span{width:100%;display:flex;justify-content:space-between;align-items:center;gap:3px;font-size:12px;color:#b8cbe3}
+em{font:700 11px system-ui;background:#253d55;padding:4px 6px;border-radius:6px;color:#c4d9ee}.on em{color:#06291a;background:#63edae}
+.star{position:absolute;inset-inline-end:0;top:0;background:none;border:none;color:#8ca3bf;font-size:21px;min-width:39px;padding:3px}.star.fav{color:#ffd076}
+#notice{position:fixed;bottom:12px;left:5%;width:90%;background:#243955;padding:12px;border-radius:12px;pointer-events:none;text-align:center;z-index:3}
+#wait{margin:24vh auto;text-align:center;color:#bdd0e9;max-width:320px}
+[hidden]{display:none!important}@media(min-width:760px){#grid{grid-template-columns:repeat(4,1fr)}.act{min-height:100px}.act b{font-size:16px}}@media(min-width:1100px){#grid{grid-template-columns:repeat(6,1fr)}}
+</style>
+<header><div class="flex"><strong dir="ltr"><i>≋</i> OVERCOMMAND</strong><span id="signal">Connecting…</span><button hidden id="off">All off</button></div>
+<div class="flex" id="summary" hidden><b id="game"></b><span dir="ltr" id="cash"></span></div><div id="mode"></div></header>
+<p id="wait">Connecting…</p>
+<main hidden><p id="motion" hidden></p><div id="speedbox"><div class="flex"><b id="speedname"></b><span id="level"></span></div><input aria-label="Game speed" id="speed" dir="ltr" type="range" min="0" max="6"></div>
+<div id="tools"><button id="filter"></button><select id="profiles" aria-label="Profile"></select></div><div id="grid"></div></main>
+<div id="notice" hidden role="status"></div>
+<script>
+const $=id=>document.getElementById(id),main=document.querySelector('main');
+let key=sessionStorage.getItem('oc'),code=location.hash.slice(1),state,he=navigator.language.startsWith('he'),only=false,busy=false,drag=false,rev=0,stamp='',timer,dead=false;
+history.replaceState(null,'','/');
+const tr=(en,il)=>he?il:en;
+function toast(s){clearTimeout(timer);$('notice').textContent=s;$('notice').hidden=false;timer=setTimeout(()=>$('notice').hidden=true,2100)}
+async function send(route,data={}){
+ let res=await fetch('/'+route,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(route==='pair'?code:key)},body:JSON.stringify(data),signal:AbortSignal.timeout(3500)});
+ if(res.status===403){dead=true;sessionStorage.removeItem('oc')}
+ if(!res.ok)throw Error(res.status);return res.json()
+}
+function offline(){
+ $('signal').className='';$('signal').textContent=tr('Disconnected','מנותק');main.hidden=$('summary').hidden=$('off').hidden=true;$('mode').textContent='';$('wait').hidden=false;
+ $('wait').textContent=dead?tr('Scan a new QR code on the PC.','סרוק קוד חדש מהמחשב.'):tr('Reconnecting to the PC…','מתחבר מחדש למחשב…')
+}
+function render(s){
+ state=s;he=s.he;document.documentElement.dir=he?'rtl':'ltr';document.documentElement.lang=he?'he':'en';
+ $('signal').className='live';$('signal').textContent=tr('● Live','● מחובר');
+ main.hidden=$('summary').hidden=$('off').hidden=!s.ready;$('wait').hidden=s.ready;
+ if(!s.ready){$('mode').textContent='';$('wait').textContent=tr('Start a supported single-player game.','הפעל משחק יחיד נתמך במחשב.');return}
+ $('game').textContent=s.game;$('cash').textContent='$'+s.cash.toLocaleString('en-US');
+ $('mode').textContent=(s.campaign?tr('Campaign','קמפיין'):tr('Skirmish','קרב יחיד'))+'   ·   '+s.items.filter(i=>i.on).length+tr(' active',' פעילים')+(s.selected==null?'':'   ·   '+s.selected+tr(' selected',' נבחרו'));
+ $('off').textContent=tr('All off','כבה הכול');$('speedbox').hidden=s.speed==null;
+ $('motion').hidden=!s.motion;
+ $('motion').textContent=tr('Stop your ground units (S), tap Chrono, then move. Wait for arrival and stop before restoring normal movement.','בחר יחידות קרקע ועצור עם S. לחץ כרונו ותן פקודת תנועה. חכה לסיום השיגור ועצור לפני חזרה לתנועה רגילה.');
+ $('speedname').textContent=tr('Game speed','מהירות משחק');
+ if(!drag){$('speed').value=s.speed;$('level').textContent=s.speed+' / 6'}
+ $('filter').textContent=only?tr('Show all','הצג הכול'):tr('★ Favorites','★ מועדפים');
+ const next=JSON.stringify([s.epoch,s.items,s.profiles,only,he]);if(next===stamp)return;stamp=next;
+ $('profiles').hidden=!s.profiles.length;$('profiles').replaceChildren(new Option(tr('Apply profile','הפעל פרופיל'),''),...s.profiles.map(p=>new Option(p,p)));
+ $('grid').replaceChildren();
+ for(const n of s.items){
+  if(only&&!n.star)continue;
+  let row=document.createElement('div');row.className='card'+(n.on?' on':'');
+  row.innerHTML='<button class="act"><b></b><span><code dir="ltr"></code><em></em></span></button><button class="star"></button>';
+  let a=row.firstChild,f=row.lastChild;a.querySelector('b').textContent=n.label;a.querySelector('code').textContent=n.key;
+  a.querySelector('em').textContent=n.on?tr('ON','פעיל'):n.toggle?tr('OFF','כבוי'):tr('RUN','הפעל');
+  if(n.toggle)a.setAttribute('aria-pressed',n.on);a.onclick=()=>act('action',n.id,n.toggle?!n.on:null);
+  f.textContent=n.star?'★':'☆';f.classList.toggle('fav',n.star);f.setAttribute('aria-label',tr('Favorite ','מועדף ')+n.label);f.onclick=()=>act('star',n.id,!n.star);
+  $('grid').append(row)
+ }
+ if(!$('grid').childElementCount)$('grid').textContent=tr('Tap ☆ to add favorites.','לחץ על ☆ כדי להוסיף מועדפים.')
+}
+async function act(kind,name,value){
+ if(busy||dead||main.hidden)return;
+ busy=true;rev++;navigator.vibrate?.(22);
+ try{let s=await send('act',{kind,name,value,epoch:state.epoch});render(s);if(s.message&&kind!=='star')toast(s.message)}
+ catch(e){if(dead)offline();else toast(tr('Check status before retrying.','בדוק את המצב לפני ניסיון חוזר.'))}
+ finally{busy=false}
+}
+$('off').onclick=()=>act('off');$('filter').onclick=()=>{only=!only;render(state)};
+$('profiles').onchange=e=>{if(e.target.value)act('profile',e.target.value);e.target.selectedIndex=0};
+$('speed').oninput=e=>{drag=true;$('level').textContent=e.target.value+' / 6'};
+$('speed').onchange=e=>{drag=false;act('speed','',+e.target.value)};$('speed').onpointercancel=()=>drag=false;
+async function poll(){
+ if(dead)return;
+ const id=rev;
+ try{
+  if(code){key=(await send('pair')).key;sessionStorage.setItem('oc',key);code=''}
+  if(!key){dead=true;offline();return}
+  if(!busy&&!document.hidden){let s=await send('state');if(id===rev)render(s)}
+ }catch{if(id===rev)offline()}
+ if(!dead)setTimeout(poll,650)
+}
+poll()
+</script></html>

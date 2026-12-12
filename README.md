@@ -1,10 +1,19 @@
-# Overcommand · 0.6.3 Alpha
+# Overcommand · 0.7.1 Shield Alpha
 
 Offline single-player trainer for **Red Alert 2**, **Yuri's Revenge** and **Mental Omega 3.3.6** on Windows. English and Hebrew. EA has not endorsed and does not support this product.
 
-[![Download Latest Version](https://img.shields.io/badge/Download_Latest_Version-Windows_EXE-16803c?style=for-the-badge)](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe)
+**[Download 0.7.1 Shield (source ZIP)](https://github.com/Kashtie/Overcommand/archive/refs/heads/main.zip)** · Windows · Python 3.12 with Tk required. Extract the ZIP and open PowerShell in the extracted folder.
 
-[Direct download](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe) · [SHA-256](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe.sha256) · [All releases](https://github.com/Kashtie/Overcommand/releases) · [Previous builds](https://github.com/Kashtie/Overcommand/releases/tag/archive-0.2-0.5.1) · [Source for 0.6.3](https://github.com/Kashtie/Overcommand/tree/v0.6.3)
+```powershell
+py -3.12 -m pip install -r requirements.txt
+py -3.12 trainer.py
+```
+
+The standalone EXE below predates Shield, phone controls and Chrono. Screenshots show the earlier 0.5.2 interface.
+
+[![Previous Windows build 0.6.3](https://img.shields.io/badge/Previous_EXE-0.6.3-16803c?style=for-the-badge)](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe)
+
+[Older EXE 0.6.3](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe) · [SHA-256](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe.sha256) · [All releases](https://github.com/Kashtie/Overcommand/releases) · [Previous builds](https://github.com/Kashtie/Overcommand/releases/tag/archive-0.2-0.5.1) · [Source for 0.6.3](https://github.com/Kashtie/Overcommand/tree/v0.6.3)
 
 > **Experimental, unsigned software.** This trainer modifies game memory. Back up saves and never use it in online or network games. Review the [limitations](#limitations) before running it.
 
@@ -12,13 +21,13 @@ Offline single-player trainer for **Red Alert 2**, **Yuri's Revenge** and **Ment
 
 ## Quick start
 
-1. Close older copies. Download the EXE and verify it below. The standalone build needs no Python installation. Bring your own game.
+1. Close older copies and run the source version above. Bring your own game.
 2. Start an offline match. For Yuri, use a recognized 1.001 build in Skirmish.
 3. Open Overcommand and check the detected game. Press **Alt+C** to connect. For English, open **הגדרות** (Settings), choose English and save.
 4. Press **Alt+O** for the floating menu. Try **Alt+I**, then order a structure. When it is ready, place it on the map.
 5. Use **Alt+0** before closing. Credits, rank and explored terrain can persist.
 
-## Verify the download
+## Verify the older Windows EXE
 
 Open PowerShell in the download folder and run
 
@@ -34,9 +43,16 @@ Expected result for 0.6.3
 
 Stop if the values differ. A matching checksum verifies file integrity. It does not authenticate the publisher or guarantee safety.
 
+## Changes in 0.7.1 Shield
+
+- **Protection** in Yuri and Mental Omega now refreshes the game’s Iron Curtain timer on selected player-owned objects. Use Alt+D to protect, Alt+X to remove. Keep the trainer running. The visual effect was observed on infantry and a building in Mental Omega. Damage resistance against every attack and scripted destruction is unverified.
+- **Remote** opens a QR pairing screen. Use only on trusted private Wi-Fi. The connection uses local HTTP without encryption. Never forward its port. Available commands depend on the detected game and extension.
+- **Mental Omega** adds speed controls, compact cards, active colors and optional native commands. Stop your ground units with S before changing movement. Wait for teleportation to finish before restoring normal movement.
+- **Optional extension** is supplied as C++ source only. Running the Python trainer alone does not install it. See [extension notes](EXTENSION.md).
+
 ## Mental Omega 3.3.6
 
-Use an offline Skirmish with one human player. Start the Windows EXE from File Explorer and check the detected version and credits. Only recognized game builds with the original GameOptions.ini are supported. The game and mod are separate downloads.
+Use offline Skirmish or Campaign with one human player. Check the detected version and credits. Only recognized game builds with the original GameOptions.ini are supported. The game and mod are separate downloads.
 
 | Default shortcuts | Player controls |
 | --- | --- |
@@ -47,6 +63,9 @@ Use an offline Skirmish with one human player. Start the Windows EXE from File E
 | Alt+W / P / J | Boost speed / restore speed / toggle rapid fire on selection |
 | Alt+5 | Toggle veteran infantry and vehicle production |
 | Alt+M | Experimental local map reveal |
+| Alt+K | Clone selection (extension) |
+| Alt+N / V | Chrono / normal movement (extension) |
+| Alt+B | Build beyond base (extension) |
 
 **Save first.** Alt+M starts a single scan. The progress indicator counts cell updates. It does not confirm visible results. The toggle switches off after the scan. Revealed terrain may persist. This feature passed simulated tests only. Ownership checks stop further changes after a unit changes sides, but prior boosts may remain. Shared rule changes are disabled for Mental Omega.
 
@@ -101,13 +120,15 @@ Live checks in 0.5 covered Yuri detection, credits, elite rank and map reveal. P
 To run from source, use Python 3.12 with Tk and run `py -3.12 trainer.py` from the project folder.
 
 ```powershell
+py -3.12 -m pip install -r requirements.txt
+py -3.12 test_shield.py
 py -3.12 test_yuri.py
 py -3.12 test_reveal.py
 py -3.12 -m pip install pyinstaller==6.22.3
-py -3.12 -m PyInstaller Overcommand-0.6.3.spec
+py -3.12 -m PyInstaller Overcommand-0.7.1.spec
 ```
 
-The executable is written to `dist/Overcommand-0.6.3.exe`.
+The executable is written to `dist/Overcommand-0.7.1.exe`.
 
 ## Credits
 

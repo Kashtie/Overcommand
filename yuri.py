@@ -11,7 +11,12 @@ MOBILE={0x7F5C70,0x7EB058,0x7E22A4}
 TYPES={BT,0x7F6218,0x7EB610,0x7E2868}
 def require(ok,msg='Unexpected game data. Command stopped.'):
     if not ok:raise ValueError(msg)
+# YRpp TechnoClass.IronCurtainTimer follows three 12-byte timers.
+SHIELD='Protect selection'
+IC=0x18c
+LEASE=181
 class Yuri:
+    modes=(5,)
     fast_units=False
     fast_buildings=False
     energy_house=None
@@ -31,12 +36,13 @@ class Yuri:
     def val(self,p,f='I'):return struct.unpack('<'+f,self.read(p,struct.calcsize('<'+f)))[0]
     def vec(self,p):return self.api.objects(self,p)
     def check(self):
-        require(self.val(MODE)==5,'Yuri: offline Skirmish only. Start a match first.')
+        mode=self.val(MODE)
+        require(mode in self.modes,'Waiting for offline single player')
         h=self.val(HOUSE)
         require(0x10000<h<0xff000000 and h in self.vec(0xA80228),'Waiting for a local player')
         require(self.val(h+0x1ec,'B')==1 and self.val(h+0x1ed,'B')==1,'Human player unavailable')
         frame=self.val(0xA8ED84)
-        key=(h,self.val(h+16),self.val(0xA8B230))
+        key=(h,self.val(h+16),self.val(0xA8B230),mode)
         require(key[2] and frame>0,'Waiting for match')
         if self.session and (key!=self.session or frame<self.last):
             self.clear();raise ValueError('New match detected. Controls reset.')
@@ -44,7 +50,7 @@ class Yuri:
         return h
     player_house=check
     def put(self,p,v,f='i'):
-        require(self.session and self.val(MODE)==5 and self.val(HOUSE)==self.session[0] and self.val(0xA8B230)==self.session[2])
+        require(self.session and self.val(MODE)==self.session[3] in self.modes and self.val(HOUSE)==self.session[0] and self.val(0xA8B230)==self.session[2])
         data=struct.pack('<'+f,v)
         if self.read(p,len(data))==data:return
         count=C.c_size_t();buf=C.create_string_buffer(data)
@@ -57,12 +63,62 @@ class Yuri:
         if key not in self.original or self.original[key][3:]!=(obj,identity):
             self.original[key]=(current,v,f,obj,identity)
         self.put(p,v,f)
+    def shield_valid(self,obj,identity,h):
+        return (self.val(obj) in MOBILE|{BUILD} and self.val(obj+0x21c)==h
+                and (self.val(obj),self.val(obj+16))==identity)
+    def shield_timer(self,a):
+        return self.val(a,'i'),self.val(a+8,'i')
+    def protect(self,obj):
+        h=self.check()
+        a=obj+IC
+        identity=(self.val(obj),self.val(obj+16))
+        require(self.shield_valid(obj,identity,h))
+        key=(SHIELD,a)
+        record=self.original.get(key)
+        if record and record[4]==identity and self.shield_timer(a)==record[1]:return
+        start,length=self.shield_timer(a)
+        require(-1<=start<=self.last and 0<=length<=100000000,'Unexpected protection timer')
+        # Do not extend a pre-existing game effect when removing our protection.
+        old=(start,length) if length and (start==-1 or start+length>self.last) else (start,0)
+        self.original[key]=(old,(self.last,LEASE),'i',obj,identity)
+        try:
+            self.put(a,self.last)
+            self.put(a+8,LEASE)
+        except Exception:
+            if self.shield_valid(obj,identity,h) and self.val(a,'i')==self.original[key][1][0]:
+                self.put(a,start)
+            self.original.pop(key,None)
+            raise
+    def refresh_shields(self,h):
+        entries=[(k,r) for k,r in self.original.items() if k[0]==SHIELD]
+        if not entries:return
+        actors=set(self.vec(0xA8EC78))
+        for key,(old,new,f,obj,identity) in entries:
+            a=key[1]
+            if obj not in actors or not self.shield_valid(obj,identity,h):
+                self.original.pop(key,None)
+                continue
+            current=self.shield_timer(a)
+            if current!=new:
+                self.original.pop(key,None)
+                if current[1]==0:self.protect(obj)
+                continue
+            if self.last-new[0]>=60:
+                self.original[key]=(old,(self.last,LEASE),f,obj,identity)
+                self.put(a,self.last)
     def restore(self,n,only=0):
         for key,record in list(self.original.items()):
             label,p=key;old,new,f,obj,identity=record
             if n!=label or (only and only!=obj):continue
             if obj and identity[0] in MOBILE|{BUILD} and obj not in self.vec(0xA8EC78):
                 del self.original[key];continue
+            if label==SHIELD:
+                if self.shield_valid(obj,identity,self.check()) and self.shield_timer(p)==new:
+                    self.put(p+8,0)
+                    self.put(p,old[0])
+                    if old[1]:self.put(p+8,old[1])
+                del self.original[key]
+                continue
             if not obj or (self.val(obj),self.val(obj+16))==identity:
                 if self.val(p,f)==new:self.put(p,old,f)
             del self.original[key]
@@ -108,7 +164,7 @@ class Yuri:
                 if action=='Speed increase':self.remember(action,p+0x580,2.5,'d',p)
                 else:self.restore('Speed increase',p)
             elif action=='Protect selection':
-                require(0<self.val(p+0x158,'d')<=10000);self.remember(action,p+0x158,1000.,'d',p)
+                self.protect(p)
             elif action=='Remove protection':self.restore('Protect selection',p)
             else:raise ValueError(action)
             count+=1
@@ -178,6 +234,7 @@ class Yuri:
     def tick(self):
         if not self.enabled and not self.field.rapid and not self.original:return
         h=self.check()
+        self.refresh_shields(h)
         if 'Free spending' in self.enabled:
             cash=self.cash(h)
             if cash<self.floor:self.put(h+0x30c,self.floor)

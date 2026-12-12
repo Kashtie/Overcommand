@@ -728,6 +728,7 @@ def prepare_yr(dest,enabled,GAME,rules):
 
 import json
 BG='#0c111a'; PANEL='#121b28'; CARD='#192536'; FG='#eff5ff'; MUT='#a5b6cc'; GREEN='#60e6bd'; GOLD='#ffbc72'
+NATIVE={'Clone selection':(124,'Alt+K','שכפול בחירה'),'Chrono':(125,'Alt+N','כרונו'),'Normal movement':(126,'Alt+V','תנועה רגילה')}
 DEFAULTS=dict(SHORTCUTS)
 DEFAULTS.update({'+ $500,000':'M','Credit floor':'C','Auto finish':'A'})
 SHORTCUTS.update(DEFAULTS)
@@ -840,12 +841,12 @@ class App:
         self.profiles={k:[v for v in vs if v in (*DESCRIPTIONS,'Credit floor','Auto finish')] for k,vs in data.get('profiles',{}).items()}
         LANG=self.opts['language'];BG,PANEL,CARD,GREEN=THEMES[self.opts['theme']]
         SHORTCUTS.update(SIMPLE if self.opts['mode']=='Alt' else CLASSIC)
-        self.root=r=tk.Tk();r.title('Overcommand    /    0.6.3 Alpha');r.configure(bg=BG)
+        self.root=r=tk.Tk();r.title('Overcommand    /    0.7.1 Shield');r.configure(bg=BG)
         r.geometry(f'{min(1120,r.winfo_screenwidth()-40)}x{min(820,r.winfo_screenheight()-85)}');r.minsize(760,530)
         ico=Path(__file__).with_name('mark.ico')
         if ico.exists():r.iconbitmap(default=str(ico))
         style=ttk.Style();style.theme_use('clam');style.configure('Vertical.TScrollbar',background=CARD,troughcolor=BG,arrowcolor=MUT,bordercolor=BG)
-        self.identity=None;self.mode='idle';self.yuri=();self.target=self.game_pid=self.yrproc=None;self.owned_patches=set();self.notice_queue=queue.Queue()
+        self.ready=None;self.identity=None;self.mode='idle';self.yuri=();self.target=self.game_pid=self.yrproc=None;self.owned_patches=set();self.notice_queue=queue.Queue()
         self.auto=tk.BooleanVar();self.reserve=tk.BooleanVar()
         self.toggles={n:tk.BooleanVar() for n in DESCRIPTIONS}
         self.flags={**self.toggles,'Credit floor':self.reserve,'Auto finish':self.auto}
@@ -860,31 +861,37 @@ class App:
             keys=data['keys']
             if self.opts['mode']=='Alt' and keys==OLD_SIMPLE:keys=SIMPLE.copy()
             if (self.opts["mode"]!="Alt" or (data.get("opts") and all(len(k)==1 for k in keys.values()))) and set(keys)==set(DEFAULTS) and len(set(keys.values()))==len(keys) and all(re.fullmatch('[A-Z0-9]|F(?:[1-9]|1[01])',k) for k in keys.values()):SHORTCUTS.update(keys)
-            self.favs=[n for n in data['favorites'] if n in DEFAULTS]
+            self.favs=[n for n in data['favorites'] if n in DEFAULTS or n in NATIVE]
         except Exception: pass
         self.page='Overview';self.query=tk.StringVar();self.nav={};self.overlay_group=tk.StringVar(value=tr('Favorites'))
         rail=box(r,PANEL,width=184);rail.pack(side='left',fill='y');rail.pack_propagate(False)
         logo=tk.Canvas(rail,bg=PANEL,height=76,highlightthickness=0);logo.pack(fill='x')
         for y in (14,24):logo.create_polygon(16,y+9,31,y,46,y+9,46,y+15,31,y+6,16,y+15,fill=GREEN)
         logo.create_text(56,27,text='OVERCOMMAND',fill=FG,font=('Segoe UI',10,'bold'),anchor='w')
-        logo.create_text(17,56,text='0.6.3    /    OFFLINE ALPHA',fill=MUT,font=('Consolas',10),anchor='w')
+        logo.create_text(17,56,text='0.7.1    /    SHIELD',fill=MUT,font=('Consolas',10),anchor='w')
         _,menu=scroll(rail);self.railcanvas=_
         for i,n in enumerate(PAGES):
             b=btn(menu,f'{i+1:02}   '+tr(n),lambda n=n:self.go(n),PANEL,MUT,anchor='w')
             b.pack(fill='x',padx=5,pady=2);self.nav[n]=b
-        main=box(r);main.pack(fill='both',expand=True,padx=18,pady=14)
+        main=box(r);main.pack(fill='both',expand=True,padx=10,pady=7)
         row=box(main);row.pack(fill='x')
         self.badge=label(row,'',10,GREEN,True);self.badge.pack(side='left')
         for n in ['All off','Command menu','Connect']:
-            btn(row,{'Command menu':'Overlay'}.get(n,n),lambda n=n:self.dispatch_shortcut(n),GREEN if n=='Connect' else CARD,BG if n=='Connect' else GOLD if n=='All off' else FG).pack(side='right',padx=3)
+            btn(row,{'Command menu':'Overlay','Connect':'Rescan'}.get(n,n),lambda n=n:self.dispatch_shortcut(n),GREEN if n=='Connect' else CARD,BG if n=='Connect' else GOLD if n=='All off' else FG).pack(side='right',padx=3)
         foot=box(main,PANEL);foot.pack(side='bottom',fill='x',pady=(8,0))
         label(foot,'LOG',9,GREEN,True).pack(side='left',padx=10)
-        msg=label(foot,'',10,FG,textvariable=self.status,justify='left',anchor='w');msg.pack(fill='x',pady=9)
+        msg=label(foot,'',10,FG,textvariable=self.status,justify='left',anchor='w');msg.pack(fill='x',pady=4)
         msg.bind('<Configure>',lambda e:msg.configure(wraplength=max(250,e.width-10)))
         self.build=label(main,'Scanning...',10,GREEN,True,anchor='w',justify='left',wraplength=500)
         self.build.pack(fill='x',pady=(6,0))
-        self.title=label(main,'Overview',22,FG,True);self.title.pack(anchor='w',pady=(12,2))
-        search=box(main,PANEL);search.pack(fill='x',pady=(4,10))
+        head=box(main);head.pack(fill='x',pady=(4,1))
+        self.title=label(head,'Overview',15,FG,True);self.title.pack(side='left')
+        self.view_btn=btn(head,'',self.switch_view,CARD,GREEN)
+        self.view_btn.pack(side='right')
+        self.remote=None
+        self.phone_btn=btn(head,'שלט' if LANG=='עברית' else 'Remote',self.phone_panel,CARD,GREEN)
+        self.phone_btn.pack(side='right',padx=5)
+        search=box(main,PANEL);search.pack(fill='x',pady=(2,4))
         label(search,'Search   Ctrl+K',9,MUT).pack(side='left',padx=10)
         self.entry=tk.Entry(search,textvariable=self.query,bg=PANEL,fg=FG,insertbackground=GREEN,relief='flat',font=('Segoe UI',12))
         self.entry.pack(side='left',fill='x',expand=True)
@@ -903,9 +910,9 @@ class App:
         self.scale=o.winfo_children()[-1];self.scale.set(self.opts['opacity']);o.attributes('-alpha',self.opts['opacity']/100)
         self.oc,self.ob=scroll(o)
         r.bind_all('<MouseWheel>',self.wheel)
-        self.compact=False;self.body.bind('<Configure>',self.resize,add='+')
+        self.dense=True;self.layout=None;self.compact=False;self.canvas.bind('<Configure>',self.resize,add='+')
         self.toast=label(r,'',12,BG,True,padx=18,pady=10);self.fade=None
-        self.go('Overview');self.quick()
+        self.sync_view(None,True)
         self.sidebar_orders=SidebarOrders();self.hotkeys_stop=threading.Event();self.startkeys()
         for ms,fn in [(10,self.poll_sidebar),(25,self.poll_field),(40,self.poll_events),(50,self.monitor),(200,self.fast_monitor),(800,self.assist),(250,self.refresh)]:r.after(ms,fn)
         r.protocol('WM_DELETE_WINDOW',self.quit)
@@ -949,7 +956,7 @@ class App:
             self.combo.configure(values=[tr(n) for n in ['Favorites',*GROUPS]])
             self.combo.current(0)
             if self.hotkeys_stop.is_set():self.hotkeys_stop.clear();self.startkeys()
-            self.save();self.quick();self.go('Settings');self.status.set(tr('Settings saved'))
+            self.save();self.sync_view(self.ready,True);self.go('Settings');self.status.set(tr('Settings saved'))
         btn(p,'Save settings',apply,GREEN,BG).pack(fill='x',pady=10)
     def profiles_page(self,p):
         label(p,'Only selected switches turn on. Others stay unchanged.',10,MUT,wraplength=470).pack(anchor='w')
@@ -957,6 +964,7 @@ class App:
             if messagebox.askyesno(tr('Delete'),n+'?'):
                 del self.profiles[n];self.save();self.draw()
         for n in self.profiles:
+            if not all(self.available(k) for k in self.profiles[n]):continue
             row=box(p,CARD);row.pack(fill='x',pady=3)
             btn(row,'Apply',lambda n=n:self.activate(n),GREEN,BG).pack(side='right')
             btn(row,'Delete',lambda n=n:remove(n),CARD,GOLD).pack(side='right')
@@ -966,7 +974,7 @@ class App:
         name=tk.Entry(p,font=('Segoe UI',12),bg=CARD,fg=FG,insertbackground=GREEN);name.pack(fill='x')
         grid=box(p);grid.pack(fill='x',pady=6)
         flags={}
-        for i,n in enumerate(self.flags):
+        for i,n in enumerate(k for k in self.flags if self.available(k)):
             flags[n]=tk.BooleanVar(value=self.flags[n].get())
             tk.Checkbutton(grid,text=tr(n),variable=flags[n],bg=BG,fg=FG,activeforeground=GREEN,activebackground=CARD,selectcolor=PANEL,font=('Segoe UI',10)).grid(row=i//2,column=i%2,sticky='w',pady=4,padx=8)
         def add():
@@ -993,9 +1001,55 @@ class App:
             self.fade=self.root.after(1200,self.toast.place_forget)
 
 
+    def switch_view(self):
+        self.dense=not self.dense
+        if self.page not in ('Overview','Favorites',*GROUPS):self.go('Overview')
+        else:self.draw()
+        self.canvas.yview_moveto(0)
     def resize(self,e):
-        if (e.width<690)!=self.compact:
-            self.compact=e.width<690;self.root.after_idle(self.draw)
+        self.compact=e.width<690
+        layout=(self.compact,self.density())
+        if self.layout!=layout:
+            self.layout=layout
+            self.root.after_idle(self.draw)
+    def density(self):
+        width=self.canvas.winfo_width()
+        height=self.canvas.winfo_height()
+        cols=3 if width>=1010 else 2
+        if width<680 and height>860:cols=1
+        return cols,width//cols<335, height<480
+    def board(self,p,names):
+        cols,tight,short=self.density()
+        grid=box(p);grid.pack(fill='x')
+        for col in range(cols):grid.columnconfigure(col,weight=1,uniform='list')
+        colors={k:c for k,c in zip(GROUPS,(GREEN,'#85baff',GOLD,'#c0a6ff',MUT))}
+        aliases={'Finish current construction':'Finish order','Protect selection':'Protect','Remove protection':'Unprotect','Unlimited energy':'Power','Speed increase':'Speed up','Normal speed':'Reset speed','Instant buildings':'Fast buildings','Build beyond base':'Build anywhere','Veteran factory':'Veteran units','Radar always on':'Radar'}
+        heb={'Finish current construction':'סיום ייצור','Protect selection':'הגנה','Remove protection':'ביטול הגנה','Unlimited energy':'חשמל','Speed increase':'האצה','Normal speed':'מהירות רגילה','Instant buildings':'בנייה מהירה','Build beyond base':'בנייה מרחוק','Veteran factory':'יחידות ותיקות','Radar always on':'רדאר'}
+        for i,n in enumerate(names):
+            color=next((c for k,c in colors.items() if n in GROUPS[k]),MUT)
+            row=box(grid,CARD if not short or (i//cols)%2==0 else PANEL)
+            row.grid(row=i//cols,column=i%cols,padx=2,pady=0 if short else 2,sticky='ew')
+            box(row,color,width=3).pack(side='left',fill='y')
+            run=lambda e=None,n=n:self.dispatch_shortcut(n)
+            button=btn(row,'OFF' if n in self.flags else 'Run',run,'#26374c',GREEN,width=4)
+            button.configure(font=('Segoe UI',-12,'bold'),padx=1,pady=0 if short else 3)
+            button.pack(side='right',padx=3,pady=0 if short else 3)
+            self.indicators.append((n,button))
+            chord=('Ctrl+Shift' if self.opts['mode']!='Alt' else 'Alt')+'+'+SHORTCUTS[n]
+            key=label(row,chord,9,color,True)
+            key.configure(font=('Consolas',-12 if tight else -14,'bold'))
+            key.pack(side='right',padx=3)
+            if not tight:
+                icon=art(row,n,19 if short else 23);icon.pack(side='left',padx=4)
+                icon.bind('<Button-1>',run)
+            text=(heb if LANG=='עברית' else aliases).get(n,tr(n)) if tight else tr(n)
+            title=label(row,text,9,FG,True,anchor='w')
+            title.configure(font=('Segoe UI',-12 if tight else -14,'bold'))
+            title.pack(side='left',fill='x',expand=True,padx=3)
+            for w in (title,key,row):
+                w.configure(cursor='hand2')
+                w.bind('<Button-1>',run)
+                w.bind('<Button-3>',lambda e,n=n:self.favorite(n))
     def wheel(self,e):
         c=self.oc if e.widget.winfo_toplevel()==self.overlay else self.railcanvas if e.x_root<self.root.winfo_rootx()+184 else self.canvas
         if c.bbox('all')[3]>c.winfo_height(): c.yview_scroll(-int(e.delta/120),'units')
@@ -1024,17 +1078,41 @@ class App:
     def go(self,n):
         self.page=n;self.query.set('');self.canvas.yview_moveto(0)
         for k,b in self.nav.items():b.configure(bg='#204139' if k==n else PANEL,fg=GREEN if n==k else MUT)
+    def active_commands(self):
+        active={n for n,v in self.flags.items() if v.get()}
+        t=self.target
+        if t:
+            if t.field.rapid:active.add('Rapid fire')
+            if t.field.factories:active.add('Veteran factory')
+            tracked={'Protect selection','Speed increase','Veteran factory'}
+            active.update(name for name,_ in getattr(t,'original',{}) if name in tracked)
+        return active
+    def paint_action(self,n,b,on):
+        if getattr(b,'lit',None)==on:return
+        row=b.master
+        if not hasattr(b,'base_colors'):
+            b.base_colors=[(w,w['bg']) for w in [row,*row.winfo_children()]]
+            b.idle_text=b['text']
+        b.lit=on
+        for w,base in b.base_colors:
+            if w is b:continue
+            if w is not row and isinstance(w,tk.Frame):continue
+            w.configure(bg='#10523F' if on else base)
+        text=tr('ON') if on else tr('OFF') if n in self.flags else b.idle_text
+        b.configure(text=text,bg='#62F5AB' if on else '#26374c',
+                    fg='#07261B' if on else MUT if n in self.flags else GREEN,
+                    activebackground='#ACFFCF' if on else '#284257',
+                    activeforeground='#07261B' if on else GREEN)
     def refresh(self):
-        self.badge.configure(text=(('מחובר' if self.target else 'מנותק')+'  /  פעילים '+str(sum(v.get() for v in self.flags.values()))) if LANG=='עברית' else ('Connected' if self.target else 'Offline')+'  /  '+str(sum(v.get() for v in self.flags.values()))+' active',fg=GREEN if self.target else MUT)
+        active=self.active_commands()
+        self.badge.configure(text=(('מחובר' if self.target else 'מנותק')+'  /  פעילים '+str(len(active))) if LANG=='עברית' else ('Connected' if self.target else 'Offline')+'  /  '+str(len(active))+' active',fg=GREEN if self.target else MUT)
         if self.yuri and not self.target:
             self.badge.configure(text=('יורי זוהה • קרב מקומי' if LANG=='עברית' else 'Yuri • Skirmish'),fg=GOLD)
         for n,b in self.indicators+self.quickbuttons:
             if b.winfo_exists():
                 state='disabled' if self.mode=='mo_live' and n not in omega.ALLOWED else 'disabled' if self.mode in ('blocked','unsupported','omega') and n not in ('Command menu','Connect','Selection menu') else 'normal'
                 if str(b['state'])!=state:b.configure(state=state)
-            if n in self.flags and b.winfo_exists():
-                on=self.flags[n].get()
-                b.configure(text=tr('ON' if on else 'OFF'),bg=GREEN if on else '#26374c',fg=BG if on else MUT)
+                self.paint_action(n,b,n in active)
         self.root.after(180,self.refresh)
     def card(self,p,n,small=False):
         line=box(p,CARD);line.pack(fill='x',pady=3,padx=3) if small else None
@@ -1048,6 +1126,7 @@ class App:
         targets=[icon,line,name]
         if not small:
             yr_hints={'All factions':'For a new match only. Opens the Yuri tab.','Start all-factions Skirmish':'Choose All factions before launch.','Free spending':'Refills spent credits periodically.','Instant units':'Advances active unit queues to the final step.','Protect selection':'Large armor boost for selected objects.','Build beyond base':'Raises placement range. May affect AI.','Reveal map':'Requires a deployed construction yard. May affect AI.','Radar always on':'Requires a deployed construction yard. May affect AI.','Veteran factory':'Select a barracks or war factory. Affects its category.'}
+            if self.mode=='mo_live':yr_hints.update({'Build beyond base':'Local player range up to 120 cells. Terrain rules still apply.','Reveal map':'Scan local terrain once. Exploration can persist.','Veteran factory':'Train elite infantry and vehicles.'})
             hint=label(line,yr_hints.get(n,HINT[n]) if isinstance(self.target,Yuri) and LANG=='English' else HINT[n],9,MUT,anchor='nw',justify='left',wraplength=180)
             hint.pack(fill='both',expand=True,pady=(0,8));hint.bind('<Configure>',lambda e:hint.configure(wraplength=max(115,e.width-3)));targets.append(hint)
         for t in targets:
@@ -1056,61 +1135,139 @@ class App:
     def quick(self):
         for w in self.ob.winfo_children():w.destroy()
         self.quickbuttons=[]
-        for n in GROUPS.get(['Favorites',*GROUPS][self.combo.current()],self.favs):self.card(self.ob,n,True)
+        for n in GROUPS.get(['Favorites',*GROUPS][self.combo.current()],self.favs):
+            if self.available(n):self.card(self.ob,n,True)
         if not self.quickbuttons:label(self.ob,'Star a command in the main window.',10,MUT).pack()
         self.oc.yview_moveto(0)
     def selection_menu(self):
         self.combo.current(3);self.quick();self.show_overlay()
-    def omega_panel(self,p):
-        d=omega.root()
+    def tempo(self,cmd):
+        target=self.target
+        if not isinstance(target,omega.Omega):return
+        try:
+            level=target.game_speed()
+            if cmd=='Pause menu':
+                user=C.WinDLL('user32')
+                user.GetForegroundWindow.restype=W.HWND
+                hwnd=user.GetForegroundWindow()
+                pid=W.DWORD()
+                user.GetWindowThreadProcessId(W.HWND(hwnd),C.byref(pid))
+                if pid.value!=target.pid:raise ValueError('Use Alt+Space inside Mental Omega')
+                for msg,flags in [(0x100,0x10001),(0x101,0xc0010001)]:
+                    if not user.PostMessageW(W.HWND(hwnd),msg,27,flags):raise ValueError('Press Esc in the game')
+                self.status.set('Game menu / Esc sent')
+                return
+            if cmd=='restore':level=target.restore_speed()
+            else:
+                if cmd in ('Faster','Slower'):cmd=max(0,min(6,level+(1 if cmd=='Faster' else -1)))
+                level=target.game_speed(int(cmd))
+            self.show_speed(level)
+            self.status.set('Game speed / '+str(level))
+        except (OSError,ValueError) as exc:self.status.set(str(exc))
+    def show_clone(self):
+        if self.clone_label is None or not getattr(self.target,'clone_log',None):return
+        result=self.target.clone_result()
         he=LANG=='עברית'
-        def t(a,b):return b if he else a
-        def line(text,color=MUT):
-            label(p,text,10,color,justify='left',wraplength=520).pack(anchor='w',pady=5)
-        line('MENTAL OMEGA   /   '+omega.version(d)+'   /   SKIRMISH',GREEN)
-        line(t('Player only. Start an offline Skirmish with a single human. No shared lobby changes.','רק לשחקן שלך. התחל קרב מקומי עם שחקן אנושי יחיד. הגדרות הלובי נשארות ללא שינוי.'))
-        line(t('Experimental. Commands require verified ownership.','ניסיוני. הפקודות דורשות אימות בעלות.'),GOLD)
-        if self.mode=='mo_live' and isinstance(self.target,omega.Omega):
-            line(t('Select your units before using speed, protection or rapid fire. Veteran production covers infantry and vehicles. Alt+M scans once. Explored terrain can persist.','בחר יחידות שלך לפני הפעלת מהירות, הגנה או ירי מהיר. ייצור ותיקים חל על חי״ר וכלי רכב. חשיפת מפה ניסיונית ושטח שהתגלה עשוי להישאר גלוי.'))
-            for name in omega.ACTIONS:
-                self.card(p,name,True)
-                self.indicators.append(self.quickbuttons.pop())
-        else:line(t('Waiting for Mental Omega 3.3.6','ממתין למנטל אומגה 3.3.6'))
-        if (d/'MentalOmegaClient.exe').is_file():btn(p,t('Open folder','פתח תיקייה'),lambda:__import__('os').startfile(str(d))).pack(anchor='w')
+        msg='בחר יחידות שלך ולחץ במשחק' if he else 'Select your units and press the shortcut in game'
+        if self.dense:msg='בתוך המשחק' if he else 'In game'
+        if result is not None:
+            done,total=result
+            msg+=('  |  שוכפלו ' if he else '  |  Last cloned ')+f'{done}/{total}'
+        self.clone_label.configure(text=msg)
+    def show_speed(self,level):
+        if hasattr(self,'tempo_bar') and self.tempo_bar.winfo_exists():
+            if not self.tempo_drag:self.tempo_bar.set(level)
+            self.tempo_label.configure(text=str(level)+' / '+['Slowest','Slower','Slow','Medium','Fast','Faster','Fastest'][level])
+    def tempo_panel(self,p,he):
+        row=box(p,CARD);row.pack(fill='x',pady=5)
+        label(row,'מהירות הקרב' if he else 'Game speed',10,GREEN,True).pack(side='left',padx=6)
+        self.tempo_drag=False
+        bar=self.tempo_bar=tk.Scale(row,from_=0,to=6,resolution=1,orient='horizontal',bg=CARD,fg=FG,troughcolor=BG,highlightthickness=0,showvalue=False)
+        bar.pack(side='left',fill='x',expand=True,padx=4)
+        bar.bind('<ButtonPress-1>',lambda e:setattr(self,'tempo_drag',True))
+        def commit(e):
+            self.tempo_drag=False
+            self.tempo(bar.get())
+        bar.bind('<ButtonRelease-1>',commit)
+        bar.bind('<KeyRelease>',commit)
+        self.tempo_label=label(row,'...',10,FG)
+        self.tempo_label.pack(side='left',padx=5)
+        btn(row,'שחזור' if he else 'Restore',lambda:self.tempo('restore')).pack(side='right',padx=5)
+        try:self.show_speed(self.target.game_speed())
+        except (OSError,ValueError):pass
+        label(p,'Alt + ↑ / ↓    •    Alt + Space  =  Esc    •    '+('קצב לכל הקרב' if he else 'Whole match'),10,MUT).pack(anchor='w')
+    def available(self,n):
+        if n in ('Connect','All off','Command menu'):return True
+        if self.ready is None:return False
+        if n==omega.RANGE and self.mode=='mo_live':return bool(getattr(self,'range_supported',False))
+        if self.mode=='mo_live':return n in omega.ALLOWED
+        if self.mode=='rules':return n in omega.ALLOWED and n not in ('Reveal map',omega.RANGE)
+        return self.mode=='live' and n not in ('Build limit off','All factions','Start all-factions Skirmish')
+    def sync_view(self,ready,force=False):
+        if not force and ready==self.ready:return
+        self.ready=ready
+        for n,b in self.nav.items():
+            b.pack_forget()
+            if n in ('Overview','History','Settings') or (ready is not None and n not in ('Mental Omega','Yuri','Session') and (n not in GROUPS or any(self.available(k) for k in GROUPS[n]))):
+                b.configure(text=tr(n))
+                b.pack(fill='x',padx=5,pady=2)
+        self.go('Overview')
+        self.quick()
     def draw(self):
         p=self.body
         for w in p.winfo_children():w.destroy()
+        self.clone_label=None
         self.indicators=[];q=self.query.get().strip().lower();page=self.page
+        self.view_btn.configure(text=(('כרטיסים' if self.dense else 'תצוגה צפופה') if LANG=='עברית' else ('Cards' if self.dense else 'Compact')))
         self.title.configure(text=tr('Search results' if q else page))
         def note(t):label(p,t,10,MUT,justify='left',wraplength=490).pack(anchor='w',pady=6)
-        if not q and page=='Mental Omega':return self.omega_panel(p)
         if not q and page=='Settings':return self.settings(p)
         if not q and page=='Profiles':return self.profiles_page(p)
         if not q and page=='History':
             for h in self.history or ['No events this session.']:note(h)
             return
-        if not q and page=='Yuri':
-            note('הגדרות למשחק חדש. לפקודות בזמן משחק עבור לסקירה.' if LANG=='עברית' else 'Optional rules for new matches. Live commands are in Overview.')
-            note('ניסיוני למשחק מקומי. השינויים חלים גם על המחשב. בכל הפעלה נוצר עותק חדש מקבצי המשחק שלך.' if LANG=='עברית' else 'Experimental offline Skirmish. Rules affect AI too. Choose your own game and rules files when launching. Each launch creates a separate local copy.')
-            for i,(k,(title,_)) in enumerate(MODS.items()):
-                tk.Checkbutton(p,text=['»','★','✚','↶','⚑'][i]+'    '+tr(title),variable=self.mods[k],bg=CARD,fg=FG,activebackground=PANEL,activeforeground=GREEN,selectcolor=BG,font=('Segoe UI',12),anchor='w',pady=12).pack(fill='x',pady=4)
-            btn(p,'Launch Yuri',self.launch_yr,GREEN,BG).pack(anchor='w',pady=10);btn(p,'Reset rules',lambda:[v.set(False) for v in self.mods.values()]).pack(anchor='w')
+        he=LANG=='עברית'
+        if self.ready is None:
+            card=box(p,CARD);card.pack(fill='x',pady=12)
+            label(card,('זיהוי אוטומטי' if he else 'Automatic detection'),15,GREEN,True).pack(anchor='w',padx=18,pady=14)
+            label(card,'פתח משחק יחיד. הפעולות יופיעו כאן אוטומטית.' if he else 'Start a single-player match. Compatible controls will appear here.',11,FG,wraplength=450).pack(anchor='w',padx=18,pady=8)
+            label(card,'RA2 1.006   /   Yuri 1.001   /   Mental Omega 3.3.6',10,MUT).pack(anchor='w',padx=18,pady=14)
             return
+        if page=='Overview' and not q and self.mode=='mo_live':
+            if self.ready==0 and self.dense:label(p,'קמפיין ניסיוני • שמור בנפרד' if he else 'Experimental campaign • Save separately',9,GOLD).pack(anchor='w')
+            elif self.ready==0:note('קמפיין ניסיוני. שמור בנפרד לפני הפעלת צ׳יטים שעלולים לשבש אירועי משימה.' if he else 'Experimental campaign support. Save separately first. Cheats can disrupt scripted events.')
+            self.tempo_panel(p,he)
+        if getattr(self.target,'clone_log',None) and ((not q and page in ('Overview','Selection','Shortcuts')) or (q and q in 'chrono כרונו alt+n alt+v normal movement clone selection שכפול יחידות alt+k')):
+            row=box(p,CARD);row.pack(fill='x',pady=1)
+            label(row,('Alt+K    ·    כרונו Alt+N    ·    רגיל Alt+V' if he else 'Alt+K    ·    Chrono Alt+N    ·    Normal Alt+V') if self.has_motion() else 'Alt + K',10,GREEN,True).pack(side='right',padx=14)
+            label(row,'שכפול יחידות נבחרות' if he else 'Clone selection',11,FG,True).pack(side='left',padx=6,pady=4)
+            self.clone_label=label(row,'',10,MUT)
+            self.clone_label.pack(side='left',padx=3)
+            self.show_clone()
         if not q and page=='Shortcuts':
             note(self.opts['mode']+'   /   '+tr('Swaps occupied keys automatically'))
             btn(p,'Restore defaults',self.remap).pack(anchor='w')
             for n,k in SHORTCUTS.items():
+                if not self.available(n):continue
                 row=box(p,CARD);row.pack(fill='x',pady=2)
                 label(row,n,10,FG,True).pack(side='left',padx=12)
                 cb=ttk.Combobox(row,state='readonly',width=6,values=list('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ')+([] if self.opts['mode']=='Alt' else ['F'+str(i) for i in range(1,12)]))
                 cb.bind('<MouseWheel>',lambda e:(self.wheel(e),'break')[1]);cb.set(k);cb.pack(side='right',padx=10,pady=7);cb.bind('<<ComboboxSelected>>',lambda e,n=n:self.remap(n,e.widget.get()))
                 label(row,self.opts['mode']+' +',9,MUT).pack(side='right')
             return
-        note(self.opts['mode']+'   /   '+tr('Single player only')+'     ★  '+tr('Favorites'))
+        if not self.dense:note(self.opts['mode']+'   /   '+tr('Single player only')+'     ★  '+tr('Favorites'))
         groups={'Matches':[n for n in DEFAULTS if q in (n+' '+HINT[n]+' '+HE[n]+' '+HE[HINT[n]]).lower()]} if q else GROUPS if page=='Overview' else {page:GROUPS.get(page,self.favs)}
+        if self.dense:
+            visible=[n for g,items in groups.items() if g!='Session' for n in items if self.available(n)]
+            if visible:return self.board(p,visible)
+            if not self.clone_label:note('No matches.' if q else 'Right-click a command to add it to Favorites.')
+            return
         for i,(g,names) in enumerate(groups.items()):
+            if g=='Session':continue
+            names=[n for n in names if self.available(n)]
+            if not names and g in GROUPS:continue
             label(p,tr(g) if LANG=='עברית' else g.upper(),9,[GREEN,'#85baff',GOLD,'#c0a6ff'][i%4],True).pack(anchor='w',pady=(10,3))
-            if not names:note('No matches.' if q else 'Use the star on a command to add it here.')
+            if not names and not self.clone_label:note('No matches.' if q else 'Use the star on a command to add it here.')
             grid=box(p);grid.pack(fill='x')
             cols=1 if self.compact else 2
             for j in range(cols):grid.columnconfigure(j,weight=1,uniform='cards')
@@ -1193,6 +1350,7 @@ class App:
         user.GetForegroundWindow.restype = W.HWND
         user.GetWindowThreadProcessId.argtypes = [W.HWND, C.POINTER(W.DWORD)]
         keys = dict(enumerate(SHORTCUTS, start=1))
+        extra={101:('Faster',38),102:('Slower',40),103:('Pause menu',32)}
         registered = set()
         failures = set()
         last_scope = None
@@ -1204,20 +1362,28 @@ class App:
                 user.GetWindowThreadProcessId(user.GetForegroundWindow(), C.byref(pid))
                 active = pid.value in (os.getpid(), self.game_pid)
                 now = time.monotonic()
-                if active != last_scope or now >= next_retry:
-                    wanted = {i for i, action in keys.items() if active or (self.opts['mode']!='Alt' and action == 'Command menu')}
+                scope=(active,pid.value==self.game_pid,self.mode,self.ready)
+                if scope != last_scope or now >= next_retry:
+                    wanted = {i for i, action in keys.items() if self.available(action) and (active or (self.opts['mode']!='Alt' and action == 'Command menu'))}
+                    if scope[1] and self.ready is not None and self.mode=='mo_live':wanted.update(extra)
                     for i in registered - wanted:
                         user.UnregisterHotKey(None, i)
                         registered.remove(i)
                     for i in wanted - registered:
+                        if i in extra:
+                            if user.RegisterHotKey(None,i,0x4001,extra[i][1]):registered.add(i)
+                            continue
                         if user.RegisterHotKey(None, i, 0x4001 if self.opts['mode']=='Alt' else 0x4006, shortcut_vk(SHORTCUTS[keys[i]])):
                             registered.add(i)
                     missing = wanted - registered
                     if missing and missing != failures:
-                        unavailable = ', '.join(SHORTCUTS[keys[i]] for i in sorted(missing))
+                        unavailable = ', '.join(extra[i][0] if i in extra else SHORTCUTS[keys[i]] for i in sorted(missing))
                         self.notice_queue.put(('notice', 'Shortcut in use: ' + unavailable))
-                    failures, last_scope, next_retry = missing, active, now + 2
+                    failures, last_scope, next_retry = missing, scope, now + 2
                 while user.PeekMessageW(C.byref(msg), None, 0x0312, 0x0312, 1):
+                    if msg.wParam in extra and scope[1] and self.ready is not None and self.mode=='mo_live':
+                        self.notice_queue.put(('tempo',extra[msg.wParam][0]))
+                        continue
                     action = keys.get(msg.wParam)
                     if action and (active or action == 'Command menu'):
                         self.notice_queue.put(('action', action))
@@ -1227,6 +1393,7 @@ class App:
                 user.UnregisterHotKey(None, i)
 
     def dispatch_shortcut(self,name):
+        if not self.available(name):return
         if self.mode=='mo_live' and name not in omega.ALLOWED:self.status.set('MO: player-only commands');return
         if self.mode in ('blocked','unsupported','omega') and name not in ('Command menu','Connect','Selection menu'):
             self.status.set(self.yuri_notice() if self.mode=='rules' else self.build['text']);return
@@ -1262,11 +1429,145 @@ class App:
             }[name]
             action()
 
+    def phone_panel(self):
+        import remote
+        if getattr(self,'phone_win',None) and self.phone_win.winfo_exists():
+            self.phone_win.deiconify();self.phone_win.lift();return
+        he=LANG=='עברית'
+        w=self.phone_win=tk.Toplevel(self.root);w.configure(bg=BG);w.title('Overcommand Remote')
+        w.resizable(False,False)
+        label(w,'OVERCOMMAND   /   REMOTE',14,GREEN,True).pack(pady=(15,6))
+        label(w,'חבר את הטלפון לאותה רשת וסרוק במצלמה. השתמש רק ברשת פרטית מהימנה. החיבור אינו מוצפן.' if he else 'Join the same network and scan with your camera. Trusted private networks only. HTTP is unencrypted.',10,FG,wraplength=350,justify='center').pack(padx=18,pady=5)
+        ips=remote.addresses()
+        self.nic=ttk.Combobox(w,values=ips,state='readonly',width=26)
+        if ips:self.nic.current(0)
+        self.nic.pack(pady=4)
+        self.qr=tk.Canvas(w,bg=PANEL,width=290,height=290,highlightthickness=0);self.qr.pack(pady=6)
+        self.pair_label=label(w,'',10,FG,True,wraplength=340);self.pair_label.pack(pady=4)
+        row=box(w);row.pack(pady=(4,16))
+        btn(row,'קוד חדש' if he else 'New QR',self.start_remote,GREEN,BG).pack(side='left',padx=4)
+        btn(row,'ניתוק' if he else 'Disconnect',self.stop_remote,CARD,GOLD).pack(side='left',padx=4)
+        btn(row,'מזער' if he else 'Hide',w.withdraw).pack(side='left',padx=4)
+        w.protocol('WM_DELETE_WINDOW',self.stop_remote)
+        self.start_remote()
+    def stop_remote(self):
+        if self.remote:
+            self.remote.stop();self.remote=None
+        self.phone_btn.configure(bg=CARD,fg=GREEN,text='שלט' if LANG=='עברית' else 'Remote')
+        if getattr(self,'phone_win',None):self.phone_win.destroy();self.phone_win=None
+    def start_remote(self):
+        import remote
+        try:import qrcode
+        except ImportError:
+            self.pair_label.configure(text='Install qrcode from requirements.txt and restart')
+            return
+        if self.remote:self.remote.stop();self.remote=None
+        self.phone_identity=None
+        self.qr.delete('all')
+        self.phone_btn.configure(bg=CARD,fg=GREEN)
+        try:r=self.remote=remote.Remote(self.nic.get())
+        except (ValueError,OSError):
+            self.pair_label.configure(text='אין כתובת רשת זמינה' if LANG=='עברית' else 'Private network unavailable');return
+        self.phone_btn.configure(bg='#10523F',fg='white')
+        qr=qrcode.QRCode(border=4)
+        qr.add_data(r.url+'/#'+r.code)
+        matrix=qr.get_matrix();step=290//len(matrix);offset=(290-step*len(matrix))//2
+        self.qr.configure(bg='white')
+        for y,line in enumerate(matrix):
+            for x,v in enumerate(line):
+                if v:
+                    a=offset+x*step;b=offset+y*step
+                    self.qr.create_rectangle(a,b,a+step,b+step,fill='black',outline='')
+        def clock():
+            if self.remote is not r:return
+            now=time.monotonic()
+            if (r.code and now>=r.deadline) or (r.token and now-r.last>900):
+                self.remote=None;r.stop();self.qr.delete('all');self.qr.configure(bg=PANEL)
+                self.phone_btn.configure(bg=CARD,fg=GREEN)
+                self.pair_label.configure(text='פג תוקף. צור קוד חדש' if LANG=='עברית' else 'Expired. Generate a new QR.');return
+            if r.peer:
+                self.qr.delete('all');self.qr.configure(bg=PANEL)
+                self.qr.create_text(145,145,text=('מחובר' if LANG=='עברית' else 'Paired')+'\n'+r.peer,justify='center',fill=GREEN,font=('Segoe UI',16,'bold'))
+                msg=('השלט פעיל' if LANG=='עברית' else 'Remote active') if now-r.last<5 else ('ממתין לטלפון' if LANG=='עברית' else 'Waiting for phone')
+            else:msg=r.host+'    /    '+str(int(r.deadline-now))+'s'
+            self.pair_label.configure(text=msg)
+            self.root.after(500,clock)
+        clock()
+    def has_motion(self):
+        return bool(getattr(self.target,'motion_dir',None) and self.target.range_ready())
+    def native_command(self,n):
+        t=self.target
+        if not self.has_motion():raise ValueError()
+        t.check()
+        if n!='restore_all' and not t.selected():raise ValueError('Select your units')
+        vk=127 if n=='restore_all' else NATIVE[n][0]
+        user=C.WinDLL('user32')
+        user.GetForegroundWindow.restype=W.HWND
+        hwnd=user.GetForegroundWindow()
+        pid=W.DWORD()
+        user.GetWindowThreadProcessId(W.HWND(hwnd),C.byref(pid))
+        if not hwnd or pid.value!=t.pid:raise ValueError('Focus the game')
+        flags=(user.MapVirtualKeyW(vk,0)<<16)|1
+        for msg,extra in [(0x100,0),(0x101,0xc0000000)]:
+            if not user.PostMessageW(W.HWND(hwnd),msg,vk,flags|extra):raise ValueError()
+        self.status.set(('נשלחה פקודה' if LANG=='עברית' else 'Command sent')+' · '+n)
+    def phone_request(self,path,data):
+        import secrets
+        t=self.target
+        idle={'ready':False,'he':LANG=='עברית'}
+        if t is None or self.ready is None or not t.alive():
+            self.phone_identity=None
+            if path=='/act':raise ValueError()
+            return idle
+        if isinstance(t,Yuri):
+            h=t.check();identity=(t.pid,t.session)
+            if t.session[3]!=self.ready:raise ValueError()
+        else:
+            if number(t,0xa3d298)!=5 or t.read(0xa40958,1)!=b'\1':raise ValueError()
+            h=t.player_house();identity=(t.pid,h,number(t,0xa3d290))
+        if identity!=getattr(self,'phone_identity',None):
+            self.phone_identity=identity;self.phone_epoch=secrets.token_hex(12)
+        names=[n for g,items in GROUPS.items() if g!='Session' for n in items if self.available(n)]
+        native=NATIVE if self.has_motion() else {}
+        names.extend(native)
+        profiles=[k for k,v in self.profiles.items() if v and all(n in names and n in self.flags for n in v)]
+        if path=='/act':
+            if data.get('epoch')!=self.phone_epoch:raise ValueError()
+            kind=data.get('kind');n=data.get('name');value=data.get('value')
+            if kind=='off':self.all_off()
+            elif kind=='speed' and isinstance(t,omega.Omega) and type(value)==int and 0<=value<=6:self.tempo(value)
+            elif kind=='profile' and n in profiles:self.activate(n)
+            elif kind=='star' and n in names and type(value)==bool:
+                if (n in self.favs)!=value:self.favorite(n)
+            elif kind=='action' and n in native:self.native_command(n)
+            elif kind=='action' and n in names:
+                if n in self.flags:
+                    if type(value)!=bool:raise ValueError()
+                    if self.flags[n].get()!=value:self.dispatch_shortcut(n)
+                    if self.flags[n].get()!=value:raise ValueError()
+                else:self.dispatch_shortcut(n)
+            else:raise ValueError()
+        active=self.active_commands()
+        speed=None
+        if isinstance(t,omega.Omega):
+            try:speed=t.game_speed()
+            except (ValueError,OSError):pass
+        return dict(ready=True,epoch=self.phone_epoch,he=LANG=='עברית',
+            game={'live':'RA2 1.006','rules':'Yuri 1.001','mo_live':'Mental Omega 3.3.6'}[self.mode],
+            campaign=self.ready==0,cash=t.cash(h) if isinstance(t,Yuri) else number(t,h+0x24c),
+            speed=speed,profiles=profiles,selected=len(t.vec(0xA8ECB8)) if isinstance(t,Yuri) else None,
+            message=self.status.get()[:145] if path=='/act' else '',
+            motion=bool(native),
+            items=[dict(id=n,label=native[n][2] if n in native and LANG=='עברית' else tr(n),key=native[n][1] if n in native else self.opts['mode']+'+'+SHORTCUTS[n],on=n in active,
+                    toggle=n in self.flags,star=n in self.favs) for n in names])
+
     def poll_events(self):
+        if self.remote:self.remote.pump(self.phone_request)
         try:
             while True:
                 kind, value = self.notice_queue.get_nowait()
-                if kind == 'action': self.dispatch_shortcut(value)
+                if kind=='tempo':self.tempo(value)
+                elif kind == 'action': self.dispatch_shortcut(value)
                 else: self.status.set(value)
         except queue.Empty: pass
         self.root.after(40,self.poll_events)
@@ -1297,29 +1598,55 @@ class App:
         except OSError as e:
             current=('Scan error '+str(e),'blocked',None)
         if not manual and current==self.identity and (not self.target or self.target.alive()):return
+        self.sync_view(None)
         title,self.mode,pid=current
         self.identity=current
         if self.target and (pid!=self.game_pid or not self.target.alive() or self.mode not in ('live','rules','mo_live')):self.detach()
         self.yuri=(pid,) if self.mode=='rules' else ()
         he=LANG=='עברית'
-        descriptions={'mo_live':'Player only','omega':'Waiting for Skirmish','live':'RA2','idle':'ממתין למשחק' if he else 'Waiting for game','blocked':'חסום' if he else 'Blocked','unsupported':'גרסה לא נתמכת' if he else 'Unsupported build','rules':'קרב מקומי' if he else 'Skirmish'}
+        descriptions={'mo_live':'Player only','omega':'Waiting for Campaign or Skirmish','live':'RA2','idle':'ממתין למשחק' if he else 'Waiting for game','blocked':'חסום' if he else 'Blocked','unsupported':'גרסה לא נתמכת' if he else 'Unsupported build','rules':'קרב מקומי' if he else 'Skirmish'}
         self.build.configure(text=(title+'   •   ' if title else '')+descriptions[self.mode],fg=GREEN if self.mode=='live' else GOLD)
         if self.mode in ('live','rules','mo_live'):
-            if self.mode=='mo_live':self.go('Mental Omega')
-            elif self.page=='Yuri':self.go('Overview')
             if not self.target:self.attach(pid)
-        
-        elif self.mode=='omega':
-            self.go('Mental Omega');self.status.set(descriptions[self.mode])
         else:self.status.set(descriptions[self.mode])
+    def update_session(self):
+        t=self.target
+        if not t:return
+        if isinstance(t,Yuri):
+            h=t.check()
+            mode=t.session[3]
+        else:
+            if number(t,0xa3d298)!=5 or t.read(0xa40958,1)!=b'\1':raise ValueError('RA2 1.006 / Waiting for offline Skirmish')
+            t.player_house()
+            mode=5
+        supported=isinstance(t,omega.Omega) and t.range_ready()
+        changed=supported!=getattr(self,'range_supported',False)
+        self.range_supported=supported
+        if changed and self.ready==mode:self.sync_view(mode,True)
+        if self.ready!=mode:
+            self.sync_view(mode)
+            self.status.set('Campaign' if mode==0 else 'Skirmish')
+        return mode
     def monitor(self):
         try:
             self.scan()
+            try:self.update_session()
+            except (ValueError,OSError) as exc:
+                self.sync_view(None)
+                self.build.configure(text=self.identity[0]+' / '+str(exc),fg=GOLD)
+                if isinstance(self.target,Yuri):
+                    self.target.clear()
+                    self.owned_patches.clear()
+                    for v in self.flags.values():v.set(False)
+                return
             if isinstance(self.target,Yuri):
                 t=self.target
                 try:
                     h=t.check()
-                    desc=('Mental Omega 3.3.6' if isinstance(t,omega.Omega) else 'Yuri 1.001')+f'   /   Skirmish   /   ${t.cash(h):,}   /   {len(t.vec(0xA8ECB8))} selected'
+                    desc=('Mental Omega 3.3.6' if isinstance(t,omega.Omega) else 'Yuri 1.001')+('   /   Campaign' if self.ready==0 else '   /   Skirmish')+f'   /   ${t.cash(h):,}   /   {len(t.vec(0xA8ECB8))} selected'
+                    if isinstance(t,omega.Omega):
+                        try:self.show_clone();self.show_speed(t.game_speed())
+                        except (ValueError,OSError):pass
                     if isinstance(t,omega.Omega) and t.reveal:
                         r=t.reveal
                         desc+=f' / Map {100*r.done//len(r.cells)}% / {r.updated} updated'
@@ -1424,6 +1751,9 @@ class App:
             self.status.set(str(exc))
 
     def all_off(self):
+        if self.has_motion():
+            try:self.native_command('restore_all')
+            except (ValueError,OSError):pass
         self.auto.set(False); self.reserve.set(False)
         if not self.target: self.status.set('Connect to the game first.'); return
         errors=[]
@@ -1442,6 +1772,7 @@ class App:
             except Exception as exc: errors.append(f'{name}: {exc}')
         self.status.set('All cheats off.' if not errors else 'Could not turn off: ' + '; '.join(errors))
     def quit(self):
+        self.stop_remote()
         self.opts['opacity']=self.scale.get();self.save()
         self.hotkeys_stop.set()
         if self.target:

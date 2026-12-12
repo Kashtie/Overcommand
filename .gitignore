@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.log
+*.obj
+*.dll
+*.lib
+*.exp
+build/
+dist/
+.venv/

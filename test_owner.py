@@ -40,7 +40,7 @@ with patch.object(Yuri,'put',write):
  for n in ['Unlimited energy']:x.set(n,True)
  for n in ['Protect selection','Speed increase']:assert x.apply_selection(n)==1
  x.special('Veteran factory');x.special('Rapid fire');x.tick()
- expected={h+0x53a4:999999,h+0x2bf:1,h+0x2c0:1,u+0x158:1000.,u+0x580:2.5,u+0x2f4:1}
+ expected={h+0x53a4:999999,h+0x2bf:1,h+0x2c0:1,u+IC:4,u+IC+8:LEASE,u+0x580:2.5,u+0x2f4:1}
  assert {p:v for p,v in x.m.items() if before.get(p)!=v}==expected
  for enemy in [ai,ally]:
   for off,f in [(0x53a4,'i'),(0x577a,'B'),(0x2bf,'B'),(0x2c0,'B')]:deny(lambda:x.put(enemy+off,1,f))

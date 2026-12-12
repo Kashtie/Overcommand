@@ -1,10 +1,10 @@
-# Overcommand · 0.5.2 Alpha
+# Overcommand · 0.6.3 Alpha
 
-Offline single-player trainer for **Red Alert 2** and **Yuri's Revenge** on Windows. English and Hebrew. EA has not endorsed and does not support this product.
+Offline single-player trainer for **Red Alert 2**, **Yuri's Revenge** and **Mental Omega 3.3.6** on Windows. English and Hebrew. EA has not endorsed and does not support this product.
 
-[![Download Latest Version](https://img.shields.io/badge/Download_Latest_Version-Windows_EXE-16803c?style=for-the-badge)](https://github.com/Kashtie/Overcommand/releases/download/v0.5.2/Overcommand-0.5.2.exe)
+[![Download Latest Version](https://img.shields.io/badge/Download_Latest_Version-Windows_EXE-16803c?style=for-the-badge)](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe)
 
-[Direct download](https://github.com/Kashtie/Overcommand/releases/download/v0.5.2/Overcommand-0.5.2.exe) · [SHA-256](https://github.com/Kashtie/Overcommand/releases/download/v0.5.2/Overcommand-0.5.2.exe.sha256) · [All releases](https://github.com/Kashtie/Overcommand/releases) · [Previous builds](https://github.com/Kashtie/Overcommand/releases/tag/archive-0.2-0.5.1) · [Source for 0.5.2](https://github.com/Kashtie/Overcommand/tree/v0.5.2)
+[Direct download](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe) · [SHA-256](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe.sha256) · [All releases](https://github.com/Kashtie/Overcommand/releases) · [Previous builds](https://github.com/Kashtie/Overcommand/releases/tag/archive-0.2-0.5.1) · [Source for 0.6.3](https://github.com/Kashtie/Overcommand/tree/v0.6.3)
 
 > **Experimental, unsigned software.** This trainer modifies game memory. Back up saves and never use it in online or network games. Review the [limitations](#limitations) before running it.
 
@@ -23,22 +23,38 @@ Offline single-player trainer for **Red Alert 2** and **Yuri's Revenge** on Wind
 Open PowerShell in the download folder and run
 
 ```powershell
-(Get-FileHash .\Overcommand-0.5.2.exe -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\Overcommand-0.6.3.exe -Algorithm SHA256).Hash.ToLower()
 ```
 
-Expected result for 0.5.2
+Expected result for 0.6.3
 
 ```text
-8ef53c2a2aec09ba453c3496c79a4afb90e6f2fa3b9c32fff29ec2ae0f250246
+3af031b90d54acdba780dbfc0a321d0db638c5c9b187c1d7120227b3280bf156
 ```
 
 Stop if the values differ. A matching checksum verifies file integrity. It does not authenticate the publisher or guarantee safety.
+
+## Mental Omega 3.3.6
+
+Use an offline Skirmish with one human player. Start the Windows EXE from File Explorer and check the detected version and credits. Only recognized game builds with the original GameOptions.ini are supported. The game and mod are separate downloads.
+
+| Default shortcuts | Player controls |
+| --- | --- |
+| Alt+1 / 2 / 3 | Add 25,000 / 100,000 / 500,000 credits |
+| Alt+F / 6 / E | Free spending / credit floor / power |
+| Alt+I / T / Q / H | Instant buildings / units / finish once / auto finish |
+| Alt+S / D / X | Promote / protect / remove protection from selection |
+| Alt+W / P / J | Boost speed / restore speed / toggle rapid fire on selection |
+| Alt+5 | Toggle veteran infantry and vehicle production |
+| Alt+M | Experimental local map reveal |
+
+**Save first.** Alt+M starts a single scan. The progress indicator counts cell updates. It does not confirm visible results. The toggle switches off after the scan. Revealed terrain may persist. This feature passed simulated tests only. Ownership checks stop further changes after a unit changes sides, but prior boosts may remain. Shared rule changes are disabled for Mental Omega.
 
 ## Instant production in Yuri
 
 ![Production controls for structures and units](docs/Production-en-052.png)
 
-Version 0.5.2 fixes skipped manual orders and advances active production timers while respecting paused queues. Start an order with enough credits. The game handles the final step and you place buildings yourself.
+Version 0.5.2 fixed skipped manual orders and advanced active production timers while respecting paused queues. Start an order with enough credits. The game handles the final step and you place buildings yourself.
 
 ## Commands and shortcuts
 
@@ -78,7 +94,7 @@ The table shows the default Alt layout. Availability depends on the detected gam
 
 The trainer reads and writes game memory. Crashes are possible. Never use online or in network games. Some options also affect AI. All factions requires a new match and your own original rulesmd.ini for Yuri. Each launch of that mode copies game files into a new local directory. Allow space for these copies.
 
-Live checks in 0.5 covered Yuri detection, credits, elite rank and map reveal. The 0.5.2 production fix passed 120 simulated cases and still needs live verification. An earlier test of 0.3 flagged an unexplained connection. Its origin remains unresolved.
+Live checks in 0.5 covered Yuri detection, credits, elite rank and map reveal. Production passed 120 simulated cases. Live coverage varies by game and build. An earlier test of 0.3 flagged an unexplained connection. Its origin remains unresolved.
 
 ## Test and build on Windows
 
@@ -86,11 +102,12 @@ To run from source, use Python 3.12 with Tk and run `py -3.12 trainer.py` from t
 
 ```powershell
 py -3.12 test_yuri.py
+py -3.12 test_reveal.py
 py -3.12 -m pip install pyinstaller==6.22.3
-py -3.12 -m PyInstaller Overcommand-0.5.2.spec
+py -3.12 -m PyInstaller Overcommand-0.6.3.spec
 ```
 
-The executable is written to `dist/Overcommand-0.5.2.exe`.
+The executable is written to `dist/Overcommand-0.6.3.exe`.
 
 ## Credits
 

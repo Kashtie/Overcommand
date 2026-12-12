@@ -754,6 +754,8 @@ HE.update(dict(zip(PAGES,'סקירה|מועדפים|פרופילים|כלכלה|
 HE.update(dict(zip([HINT[n] for n in DEFAULTS],'שמירה על אספקת חשמל מלאה|עשוי להשפיע גם על המחשב|מגבלות השטח עדיין חלות|נדרש מבנה בבעלותך|זמינות גם ללא דרישות רגילות|הכנה להצבה כשיש מספיק כסף|לחיצה ליחידה אחת או שיפט לחמש|תוספת חד פעמית של 25 אלף|תוספת חד פעמית של 100 אלף|קידום הזמנות פעילות פעם אחת|שדרוג היחידות שנבחרו|האצת היחידות שנבחרו|שחזור מהירות היחידות|הגנה על יחידות ומבנים|ביטול ההגנה על הבחירה|פתיחת לוח בחירה מצומצם|איתור משחק תואם|זמין בפרופיל ייעודי בלבד|פעולות חד פעמיות לא יבוטלו|פתיחה או הסתרה של הלוח|נדרשת התקנה נפרדת|לחיצה חוזרת מחזירה קצב רגיל|החלפת מצב האימון במפעל שנבחר|משפיע גם על המחשב|תוספת חד פעמית של 500 אלף|השלמה למאה אלף בכל 0.8 שניות|קידום הבנייה בכל 0.8 שניות'.split('|'))))
 HE.update({'Overlay':'לוח צף','Clear':'ניקוי','Hide':'הסתרה','Run':'בצע','OFF':'כבוי','ON':'פעיל','Search   Ctrl+K':'חיפוש Ctrl+K','Search results':'תוצאות חיפוש','Restore defaults':'איפוס קיצורים','Launch Yuri':'הפעלת יורי','Reset rules':'איפוס חוקים','No matches.':'אין תוצאות','No events this session.':'אין אירועים','Use the star on a command to add it here.':'לחץ על הכוכב כדי להוסיף למועדפים','Star a command in the main window.':'סמן כוכב בחלון הראשי','Connect to the game first.':'התחבר קודם למשחק','Game not found. Start original Red Alert 2 (game.exe) first.':'המשחק לא נמצא. הפעל את המשחק המקורי','Start an offline match, then connect.':'התחל משחק יחיד ואז התחבר','All cheats off.':'כל המתגים כבויים','Shortcuts updated.':'הקיצורים עודכנו','Apply':'הפעל','Delete':'מחק','Save profile':'שמור פרופיל','Save settings':'שמור הגדרות','Sound':'צלילים','Visual feedback':'משוב חזותי','Keep overlay on top':'לוח צף מעל החלונות','Opacity':'אטימות','Keyboard':'מקלדת','Language':'שפה','Theme':'ערכת נושא','Settings saved':'ההגדרות נשמרו','Profile saved':'הפרופיל נשמר','Profile applied':'הפרופיל הופעל','Select switches and enter a name':'בחר מתגים והזן שם','Only selected switches turn on. Others stay unchanged.':'רק המתגים שסימנת יופעלו. יתר המתגים יישארו במצבם הנוכחי','Swaps occupied keys automatically':'מקשים תפוסים יוחלפו אוטומטית','Single player only':'משחק יחיד בלבד','Matches':'תוצאות','LOG':'יומן','Custom':'מותאם','Profile incomplete':'הפעלה חלקית','Profile name':'שם הפרופיל','Reset':'איפוס','Save':'שמירה'})
 HE.update(dict(zip([v[0] for v in MODS.values()],['ייצור מהיר פי 5','קידום מהיר פי 3','תיקון בעלות אחוז אחד','החזר מלא במכירה','כל הפלגים למשחק חדש'])))
+import omega
+PAGES.insert(PAGES.index('Yuri')+1,'Mental Omega')
 LANG='English'
 def tr(t):return HE.get(t,t) if LANG=='עברית' else t
 def art(p,n,size):
@@ -838,7 +840,7 @@ class App:
         self.profiles={k:[v for v in vs if v in (*DESCRIPTIONS,'Credit floor','Auto finish')] for k,vs in data.get('profiles',{}).items()}
         LANG=self.opts['language'];BG,PANEL,CARD,GREEN=THEMES[self.opts['theme']]
         SHORTCUTS.update(SIMPLE if self.opts['mode']=='Alt' else CLASSIC)
-        self.root=r=tk.Tk();r.title('Overcommand    /    0.5.2 Alpha');r.configure(bg=BG)
+        self.root=r=tk.Tk();r.title('Overcommand    /    0.6.3 Alpha');r.configure(bg=BG)
         r.geometry(f'{min(1120,r.winfo_screenwidth()-40)}x{min(820,r.winfo_screenheight()-85)}');r.minsize(760,530)
         ico=Path(__file__).with_name('mark.ico')
         if ico.exists():r.iconbitmap(default=str(ico))
@@ -865,7 +867,7 @@ class App:
         logo=tk.Canvas(rail,bg=PANEL,height=76,highlightthickness=0);logo.pack(fill='x')
         for y in (14,24):logo.create_polygon(16,y+9,31,y,46,y+9,46,y+15,31,y+6,16,y+15,fill=GREEN)
         logo.create_text(56,27,text='OVERCOMMAND',fill=FG,font=('Segoe UI',10,'bold'),anchor='w')
-        logo.create_text(17,56,text='0.5.2    /    OFFLINE ALPHA',fill=MUT,font=('Consolas',10),anchor='w')
+        logo.create_text(17,56,text='0.6.3    /    OFFLINE ALPHA',fill=MUT,font=('Consolas',10),anchor='w')
         _,menu=scroll(rail);self.railcanvas=_
         for i,n in enumerate(PAGES):
             b=btn(menu,f'{i+1:02}   '+tr(n),lambda n=n:self.go(n),PANEL,MUT,anchor='w')
@@ -1028,7 +1030,7 @@ class App:
             self.badge.configure(text=('יורי זוהה • קרב מקומי' if LANG=='עברית' else 'Yuri • Skirmish'),fg=GOLD)
         for n,b in self.indicators+self.quickbuttons:
             if b.winfo_exists():
-                state='disabled' if self.mode in ('blocked','unsupported') and n not in ('Command menu','Connect','Selection menu') else 'normal'
+                state='disabled' if self.mode=='mo_live' and n not in omega.ALLOWED else 'disabled' if self.mode in ('blocked','unsupported','omega') and n not in ('Command menu','Connect','Selection menu') else 'normal'
                 if str(b['state'])!=state:b.configure(state=state)
             if n in self.flags and b.winfo_exists():
                 on=self.flags[n].get()
@@ -1059,12 +1061,29 @@ class App:
         self.oc.yview_moveto(0)
     def selection_menu(self):
         self.combo.current(3);self.quick();self.show_overlay()
+    def omega_panel(self,p):
+        d=omega.root()
+        he=LANG=='עברית'
+        def t(a,b):return b if he else a
+        def line(text,color=MUT):
+            label(p,text,10,color,justify='left',wraplength=520).pack(anchor='w',pady=5)
+        line('MENTAL OMEGA   /   '+omega.version(d)+'   /   SKIRMISH',GREEN)
+        line(t('Player only. Start an offline Skirmish with a single human. No shared lobby changes.','רק לשחקן שלך. התחל קרב מקומי עם שחקן אנושי יחיד. הגדרות הלובי נשארות ללא שינוי.'))
+        line(t('Experimental. Commands require verified ownership.','ניסיוני. הפקודות דורשות אימות בעלות.'),GOLD)
+        if self.mode=='mo_live' and isinstance(self.target,omega.Omega):
+            line(t('Select your units before using speed, protection or rapid fire. Veteran production covers infantry and vehicles. Alt+M scans once. Explored terrain can persist.','בחר יחידות שלך לפני הפעלת מהירות, הגנה או ירי מהיר. ייצור ותיקים חל על חי״ר וכלי רכב. חשיפת מפה ניסיונית ושטח שהתגלה עשוי להישאר גלוי.'))
+            for name in omega.ACTIONS:
+                self.card(p,name,True)
+                self.indicators.append(self.quickbuttons.pop())
+        else:line(t('Waiting for Mental Omega 3.3.6','ממתין למנטל אומגה 3.3.6'))
+        if (d/'MentalOmegaClient.exe').is_file():btn(p,t('Open folder','פתח תיקייה'),lambda:__import__('os').startfile(str(d))).pack(anchor='w')
     def draw(self):
         p=self.body
         for w in p.winfo_children():w.destroy()
         self.indicators=[];q=self.query.get().strip().lower();page=self.page
         self.title.configure(text=tr('Search results' if q else page))
         def note(t):label(p,t,10,MUT,justify='left',wraplength=490).pack(anchor='w',pady=6)
+        if not q and page=='Mental Omega':return self.omega_panel(p)
         if not q and page=='Settings':return self.settings(p)
         if not q and page=='Profiles':return self.profiles_page(p)
         if not q and page=='History':
@@ -1208,12 +1227,14 @@ class App:
                 user.UnregisterHotKey(None, i)
 
     def dispatch_shortcut(self,name):
-        if self.mode in ('blocked','unsupported') and name not in ('Command menu','Connect','Selection menu'):
+        if self.mode=='mo_live' and name not in omega.ALLOWED:self.status.set('MO: player-only commands');return
+        if self.mode in ('blocked','unsupported','omega') and name not in ('Command menu','Connect','Selection menu'):
             self.status.set(self.yuri_notice() if self.mode=='rules' else self.build['text']);return
         before=self.flags[name].get() if name in self.flags else None
         self.execute(name)
         if name in self.flags and before!=self.flags[name].get():self.feedback(name)
     def execute(self, name):
+        if self.mode=='mo_live' and name not in omega.ALLOWED:self.status.set('MO: player-only commands');return
         if (isinstance(self.target,Yuri) or self.page=='Yuri') and name in ('Start all-factions Skirmish','All factions'):
             self.mods['AllFactions'].set(True);self.go('Yuri')
             self.status.set('Exit Yuri, then use Launch Yuri for a new all-factions Skirmish.');return
@@ -1267,20 +1288,29 @@ class App:
         try:
             items=[(pid,process_path(pid)) for pid in processes(NAMES)]
             current=choose(items)
+            if not items:
+                for cid in processes(('clientdx.exe','clientogl.exe','clientxna.exe')):
+                    folder=Path(process_path(cid)).parent.parent
+                    if (folder/'MentalOmegaClient.exe').is_file():
+                        current=('Mental Omega '+omega.version(folder),'omega',cid)
+                        break
         except OSError as e:
             current=('Scan error '+str(e),'blocked',None)
         if not manual and current==self.identity and (not self.target or self.target.alive()):return
         title,self.mode,pid=current
         self.identity=current
-        if self.target and (pid!=self.game_pid or not self.target.alive() or self.mode not in ('live','rules')):self.detach()
+        if self.target and (pid!=self.game_pid or not self.target.alive() or self.mode not in ('live','rules','mo_live')):self.detach()
         self.yuri=(pid,) if self.mode=='rules' else ()
         he=LANG=='עברית'
-        descriptions={'live':'RA2','idle':'ממתין למשחק' if he else 'Waiting for game','blocked':'חסום' if he else 'Blocked','unsupported':'גרסה לא נתמכת' if he else 'Unsupported build','rules':'קרב מקומי' if he else 'Skirmish'}
+        descriptions={'mo_live':'Player only','omega':'Waiting for Skirmish','live':'RA2','idle':'ממתין למשחק' if he else 'Waiting for game','blocked':'חסום' if he else 'Blocked','unsupported':'גרסה לא נתמכת' if he else 'Unsupported build','rules':'קרב מקומי' if he else 'Skirmish'}
         self.build.configure(text=(title+'   •   ' if title else '')+descriptions[self.mode],fg=GREEN if self.mode=='live' else GOLD)
-        if self.mode in ('live','rules'):
-            if self.page=='Yuri':self.go('Overview')
+        if self.mode in ('live','rules','mo_live'):
+            if self.mode=='mo_live':self.go('Mental Omega')
+            elif self.page=='Yuri':self.go('Overview')
             if not self.target:self.attach(pid)
         
+        elif self.mode=='omega':
+            self.go('Mental Omega');self.status.set(descriptions[self.mode])
         else:self.status.set(descriptions[self.mode])
     def monitor(self):
         try:
@@ -1289,10 +1319,18 @@ class App:
                 t=self.target
                 try:
                     h=t.check()
-                    desc=f'Yuri 1.001   /   Skirmish   /   ${t.cash(h):,}   /   {len(t.vec(0xA8ECB8))} selected'
+                    desc=('Mental Omega 3.3.6' if isinstance(t,omega.Omega) else 'Yuri 1.001')+f'   /   Skirmish   /   ${t.cash(h):,}   /   {len(t.vec(0xA8ECB8))} selected'
+                    if isinstance(t,omega.Omega) and t.reveal:
+                        r=t.reveal
+                        desc+=f' / Map {100*r.done//len(r.cells)}% / {r.updated} updated'
+                        if r.done==len(r.cells):
+                            t.set('Reveal map',False)
+                            self.flags['Reveal map'].set(False)
+                            self.owned_patches.discard('Reveal map')
+                            self.status.set(f'Map scan complete / {r.updated} updated')
                     self.build.configure(text=desc,fg=GREEN)
                 except (ValueError,OSError) as e:
-                    self.build.configure(text='Yuri 1.001   /   '+str(e),fg=GOLD)
+                    self.build.configure(text=('Mental Omega / ' if isinstance(t,omega.Omega) else 'Yuri 1.001 / ')+str(e),fg=GOLD)
                     t.clear()
                     self.owned_patches.clear()
                     for v in self.flags.values():v.set(False)
@@ -1306,7 +1344,7 @@ class App:
                 except (ValueError,OSError):self.target.clear()
                 self.owned_patches.clear()
                 for v in self.flags.values():v.set(False)
-            self.root.after(40,self.fast_monitor);return
+            self.root.after(5 if getattr(self.target,'reveal',None) else 40,self.fast_monitor);return
         if self.target and self.target.energy_house is not None:
             try: self.target.maintain_energy(self.target.energy_house)
             except (ValueError, OSError) as exc:
@@ -1350,10 +1388,11 @@ class App:
     def attach(self,pid):
         try:
             ids=[pid]
-            self.target=Yuri(pid,sys.modules[__name__]) if self.mode=='rules' else Target(pid)
+            self.target=omega.Omega(pid,sys.modules[__name__]) if self.mode=="mo_live" else Yuri(pid,sys.modules[__name__]) if self.mode=='rules' else Target(pid)
             for name,var in self.toggles.items(): var.set(self.target.state(name))
             self.game_pid = ids[0]
             self.draw()
+            if self.mode=='mo_live':self.status.set('Mental Omega / Checking offline player');return
             self.status.set('Yuri 1.001 • Offline Skirmish' if isinstance(self.target,Yuri) else f'Connected • Red Alert 2 1.006 • PID {ids[0]}')
         except Exception as exc:
             if self.target: self.target.close(); self.target=None

@@ -12,6 +12,9 @@ def fingerprint(path,mtime,size):
     with open(path,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 def identify(path):
     p=Path(path)
+    if p.name.lower()=='gamemd.exe' and any((p.parent/n).exists() for n in ('MentalOmegaClient.exe','RA2MO.ini','expandmo99.mix')):
+        from omega import version
+        return ('Mental Omega',version(p.parent),'mo_live' if version(p.parent)=='3.3.6' else 'unsupported'),'Skirmish'
     st=p.stat()
     sha=fingerprint(p,st.st_mtime_ns,st.st_size)
     info=KNOWN.get(sha)

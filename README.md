@@ -4,14 +4,16 @@ Overcommand is a Windows trainer for **Command & Conquer: Red Alert 2 (RA2)**, *
 
 ## Downloads
 
-| Version | Download | What you need |
+[![Download Overcommand for Windows](https://img.shields.io/badge/Download_0.7.1_Shield-Windows_x64-16803c?style=for-the-badge)](https://github.com/Kashtie/Overcommand/releases/download/v0.7.1/Overcommand-0.7.1.exe)
+
+| 0.7.1 Shield Alpha | Download | Verification |
 | --- | --- | --- |
-| **0.7.1 Shield Alpha** | [Source ZIP](https://github.com/Kashtie/Overcommand/archive/0c276c81f5a89ca9dd064e1c477886c5e3e9bd43.zip) | Python 3.12 with Tk. Includes Shield and phone controls. |
-| **0.6.3 Alpha** | [Windows EXE](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe) · [SHA-256](https://github.com/Kashtie/Overcommand/releases/download/v0.6.3/Overcommand-0.6.3.exe.sha256) | Runs without Python. Predates Shield, phone controls and Chrono. |
+| Standalone trainer for all three games, no Python required | [Windows EXE · 30.1 MB](https://github.com/Kashtie/Overcommand/releases/download/v0.7.1/Overcommand-0.7.1.exe) | [SHA-256](https://github.com/Kashtie/Overcommand/releases/download/v0.7.1/Overcommand-0.7.1.exe.sha256) |
+| Optional Mental Omega 3.3.6 extension for Clone, Chrono and build range | [DLL and instructions · ZIP](https://github.com/Kashtie/Overcommand/releases/download/v0.7.1/Overcommand-Mental-Omega-0.7.1.zip) | [SHA-256](https://github.com/Kashtie/Overcommand/releases/download/v0.7.1/Overcommand-Mental-Omega-0.7.1.zip.sha256) |
 
-[All releases](https://github.com/Kashtie/Overcommand/releases) · [Archived builds](https://github.com/Kashtie/Overcommand/releases/tag/archive-0.2-0.5.1) · [Keyboard shortcuts](#commands-and-shortcuts) · [Mental Omega guide](#mental-omega-336)
+[Source ZIP](https://github.com/Kashtie/Overcommand/archive/refs/tags/v0.7.1.zip) · [All releases](https://github.com/Kashtie/Overcommand/releases) · [Archived builds](https://github.com/Kashtie/Overcommand/releases/tag/archive-0.2-0.5.1) · [Keyboard shortcuts](#commands-and-shortcuts) · [Mental Omega guide](#mental-omega-336)
 
-**Looking for Chrono or Clone?** These Mental Omega commands require a separate [native extension](EXTENSION.md). The ZIP contains its C++ source. Neither download installs the extension.
+**Looking for Chrono or Clone?** These Mental Omega commands require a separate [native extension](EXTENSION.md). Read README.txt in the extension ZIP before installing it manually.
 
 EA has not endorsed and does not support this product.
 
@@ -25,14 +27,7 @@ EA has not endorsed and does not support this product.
 
 Close older copies of Overcommand. You need your own game installation.
 
-For **0.7.1**, extract the ZIP, open PowerShell in the folder containing `trainer.py` and run
-
-```powershell
-py -3.12 -m pip install -r requirements.txt
-py -3.12 trainer.py
-```
-
-1. Launch the trainer using the commands above or [verify the older EXE](#verify-the-older-windows-exe) before opening it.
+1. [Verify the EXE](#verify-the-windows-exe), then open Overcommand-0.7.1.exe.
 2. Start an offline match. For Yuri, use a recognized 1.001 build in Skirmish.
 3. Open Overcommand and check the detected game. Press **Alt+C** to connect. For English, open **הגדרות** (Settings), choose English and save.
 4. Press **Alt+O** for the floating menu. Try **Alt+I**, then order a structure. When it is ready, place it on the map.
@@ -45,18 +40,18 @@ py -3.12 trainer.py
 3. Start an offline match and check the game name on the phone. Available buttons depend on the game, mode and installed extension.
 4. Select units on the PC before using a selection command. Keep the game in the foreground for native commands.
 
-## Verify the older Windows EXE
+## Verify the Windows EXE
 
 Open PowerShell in the download folder and run
 
 ```powershell
-(Get-FileHash .\Overcommand-0.6.3.exe -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\Overcommand-0.7.1.exe -Algorithm SHA256).Hash.ToLower()
 ```
 
-Expected result for 0.6.3
+Expected result for 0.7.1
 
 ```text
-3af031b90d54acdba780dbfc0a321d0db638c5c9b187c1d7120227b3280bf156
+f9192441fd3e6985277608a65b7064473d628e7e86348bb0985db1e9dfacbf0f
 ```
 
 Stop if the values differ. A matching checksum verifies file integrity. It does not authenticate the publisher or guarantee safety.
@@ -66,7 +61,7 @@ Stop if the values differ. A matching checksum verifies file integrity. It does 
 - **Protection** in Yuri and Mental Omega now refreshes the game’s Iron Curtain timer on selected player-owned objects. Use Alt+D to protect, Alt+X to remove. Keep the trainer running. The visual effect was observed on infantry and a building in Mental Omega. Damage resistance against every attack and scripted destruction is unverified.
 - **Remote** opens a QR pairing screen. Use only on trusted private Wi-Fi. The connection uses local HTTP without encryption. Never forward its port. Available commands depend on the detected game and extension.
 - **Mental Omega** adds speed controls, compact cards, active colors and optional native commands. Stop your ground units with S before changing movement. Wait for teleportation to finish before restoring normal movement.
-- **Optional extension** is supplied as C++ source only. Running the Python trainer alone does not install it. See [extension notes](EXTENSION.md).
+- **Optional extension** is a separate download. See [extension notes](EXTENSION.md).
 
 ## Mental Omega 3.3.6
 
